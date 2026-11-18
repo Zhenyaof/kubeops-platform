@@ -1,0 +1,19 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: fastapi-cluster-reader
+rules:
+  # Core Kubernetes resources
+  - apiGroups: [""]
+    resources:
+      - pods
+      - services
+      - namespaces
+      - nodes
+    verbs: ["get", "list", "watch"]
+
+  # Applications resources
+  - apiGroups: ["apps"]
+    resources:
+      - deployments
+    verbs: ["get", "list", "watch"]
