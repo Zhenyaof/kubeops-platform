@@ -54,3 +54,28 @@ The `rivia` namespace contained no Pods during testing.
 - Use separate kubeconfig files for restricted identities.
 - Grant only the minimum permissions required.
 - Certificate expiration and renewal should be managed securely.
+
+## FastAPI ServiceAccount Authentication and RBAC Verification
+
+The `fastapi-sa` ServiceAccount was tested using its actual
+projected token from a Pod running in the `kubeops` namespace.
+
+The token was used to authenticate directly against the Kubernetes API
+server over HTTPS, with certificate verification using the cluster CA.
+
+### Test Results
+
+| Test | Expected | Actual |
+|---|---|---|
+| List Pods in kubeops | HTTP 200 | HTTP 200 |
+| List Secrets in kubeops | HTTP 403 | HTTP 403 |
+
+### Verification
+
+- ServiceAccount token authentication: PASS
+- TLS certificate verification: PASS
+- Pod read access: PASS
+- Secret access restriction: PASS
+
+These tests confirm that the ServiceAccount follows the
+principle of least privilege.
