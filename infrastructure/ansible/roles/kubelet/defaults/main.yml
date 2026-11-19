@@ -1,0 +1,6 @@
+---
+kubelet_config_path: "/var/lib/kubelet/config.yaml"
+
+kubelet_log_config:
+  container_log_max_size: "50Mi"
+  container_log_max_files: 5
