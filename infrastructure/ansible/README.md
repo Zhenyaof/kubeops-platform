@@ -12,35 +12,62 @@ ansible/
 ├── playbooks/
 │   └── site.yml
 └── roles/
-    └── journald/
+    ├── journald/
+    │   ├── defaults/
+    │   │   └── main.yml
+    │   ├── handlers/
+    │   │   └── main.yml
+    │   ├── tasks/
+    │   │   └── main.yml
+    │   └── templates/
+    │       └── journald-retention.conf.j2
+    └── kubelet/
         ├── defaults/
         │   └── main.yml
         ├── handlers/
         │   └── main.yml
-        ├── tasks/
-        │   └── main.yml
-        └── templates/
-            └── journald-retention.conf.j2
+        └── tasks/
+            └── main.yml
 ```
 
 ## Current automation
 
-### Journald configuration
+### 1. Kubelet container log rotation
+
+The `kubelet` role manages container log rotation settings in the existing KubeletConfiguration.
+
+| Setting | Value |
+|---|---|
+| `containerLogMaxSize` | `50Mi` |
+| `containerLogMaxFiles` | `5` |
+| Configuration file | `/var/lib/kubelet/config.yaml` |
+| Owner | `root` |
+| Permissions | `0644` |
+
+The role:
+
+- Updates only the two targeted top-level YAML settings.
+- Validates the resulting YAML using PyYAML before writing.
+- Preserves unrelated kubelet configuration.
+- Restarts kubelet only when configuration changes.
+
+### 2. Journald configuration
 
 The `journald` role manages persistent systemd-journald retention settings.
 
 | Setting | Value |
 |---|---|
-| SystemMaxUse | 500M |
-| MaxRetentionSec | 14day |
+| `SystemMaxUse` | `500M` |
+| `MaxRetentionSec` | `14day` |
 | Configuration file | `/etc/systemd/journald.conf.d/90-kubeops-retention.conf` |
-| Owner | root |
-| Permissions | 0644 |
+| Owner | `root` |
+| Permissions | `0644` |
 
 The role:
+
 - Ensures the journald configuration directory exists.
 - Deploys the retention configuration from a Jinja2 template.
-- Restarts `systemd-journald` only when the configuration changes.
+- Restarts `systemd-journald` only when its configuration changes.
 
 ## Inventory
 
@@ -90,21 +117,23 @@ Apply configuration:
 ansible-playbook playbooks/site.yml --ask-become-pass
 ```
 
-**Note:** The apply command performs real changes and may restart journald if its configuration changes.
+**Note:** The apply command performs real changes. Journald and kubelet are restarted only when their respective configurations change.
 
 ## Validation results
 
-The journald role has passed:
+Both roles have passed:
 
 - Ansible inventory validation.
 - Local Ansible connectivity test.
 - Playbook syntax validation.
 - Task listing.
 - Check-mode execution with zero changes and zero failures.
-- Verification of the deployed configuration, ownership, permissions, and active service state.
+- Verification of configuration values, ownership, permissions, and active service states.
 
-The current node already had the desired journald configuration, so the check-mode run confirmed idempotency without requiring a deployment or service restart.
+The existing node already matched the desired configuration. No service restart was necessary during the Ansible check-mode validation.
 
 ## Scope and limitations
 
-This is a single-node Kubernetes lab environment. The current automation manages journald only; kubelet configuration automation and broader multi-node deployment are separate future tasks.
+This is a single-node Kubernetes lab environment. Current automation manages systemd-journald retention and kubelet container log rotation. Multi-node deployment and additional Linux configuration management are future tasks.
+
+The kubelet role validates YAML syntax using PyYAML; this does not replace Kubernetes-specific configuration schema validation.
