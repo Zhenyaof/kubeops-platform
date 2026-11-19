@@ -1,0 +1,6 @@
+---
+- name: Configure Linux logging on Kubernetes nodes
+  hosts: kubernetes_nodes
+  become: true
+  roles:
+    - journald
