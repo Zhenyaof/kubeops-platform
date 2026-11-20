@@ -1,15 +1,16 @@
 from fastapi import FastAPI
 
-app = FastAPI(
-    title="KubeOps Platform",
-    description="Kubernetes Cluster Management API",
-    version="1.0.0"
+from app.api.routes.health import router as health_router
+from app.core.config import (
+    PROJECT_NAME,
+    PROJECT_DESCRIPTION,
+    VERSION
 )
 
+app = FastAPI(
+    title=PROJECT_NAME,
+    description=PROJECT_DESCRIPTION,
+    version=VERSION
+)
 
-@app.get("/health")
-def health_check():
-    return {
-        "status": "healthy",
-        "message": "KubeOps Backend is running"
-    }
+app.include_router(health_router)
