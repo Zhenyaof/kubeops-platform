@@ -1,0 +1,22 @@
+---
+- name: Configure maximum container log size
+  ansible.builtin.lineinfile:
+    path: "{{ kubelet_config_path }}"
+    regexp: '^containerLogMaxSize:'
+    line: "containerLogMaxSize: {{ kubelet_log_config.container_log_max_size }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "/usr/bin/python3 -c 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))' %s"
+  notify: Restart kubelet
+
+- name: Configure maximum container log files
+  ansible.builtin.lineinfile:
+    path: "{{ kubelet_config_path }}"
+    regexp: '^containerLogMaxFiles:'
+    line: "containerLogMaxFiles: {{ kubelet_log_config.container_log_max_files }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "/usr/bin/python3 -c 'import yaml,sys; yaml.safe_load(open(sys.argv[1]))' %s"
+  notify: Restart kubelet

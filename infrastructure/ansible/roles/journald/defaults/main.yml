@@ -1,0 +1,7 @@
+---
+journald_config:
+  system_max_use: "500M"
+  max_retention_sec: "14day"
+
+journald_dropin_name: "90-kubeops-retention.conf"
+journald_config_dir: "/etc/systemd/journald.conf.d"

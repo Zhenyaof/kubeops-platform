@@ -1,0 +1,5 @@
+# Kubelet container log rotation settings
+# Merge these fields into the node's KubeletConfiguration.
+
+containerLogMaxSize: 50Mi
+containerLogMaxFiles: 5
