@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from app.api.routes.services import router as services_router
 from app.api.routes.pods import router as pods_router
 from app.api.routes.nodes import router as nodes_router
 from app.api.routes.health import router as health_router
@@ -17,3 +18,4 @@ app = FastAPI(
 app.include_router(health_router)
 app.include_router(pods_router)
 app.include_router(nodes_router)
+app.include_router(services_router)
