@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-provider
+  namespace: monitoring
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: KubeOps
+        orgId: 1
+        folder: KubeOps
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-node-dashboard
+  namespace: monitoring
+data:
+  kubeops-node-overview.json: |
+    {
+      "uid": "kubeops-node-overview",
+      "title": "KubeOps - Node Overview",
+      "tags": ["kubeops", "kubernetes", "node-exporter"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "30s",
+      "time": {"from": "now-1h", "to": "now"},
+      "panels": [
+        {
+          "id": 1,
+          "title": "CPU Utilization",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "name": "Prometheus"},
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [{"expr": "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))", "legendFormat": "{{instance}}", "refId": "A"}],
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []}
+        },
+        {
+          "id": 2,
+          "title": "Memory Utilization",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "name": "Prometheus"},
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [{"expr": "100 * (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes))", "legendFormat": "{{instance}}", "refId": "A"}],
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []}
+        },
+        {
+          "id": 3,
+          "title": "Root Disk Utilization",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "name": "Prometheus"},
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "targets": [{"expr": "100 * (1 - (node_filesystem_avail_bytes{mountpoint=\"/\",fstype!=\"rootfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!=\"rootfs\"}))", "legendFormat": "{{instance}}", "refId": "A"}],
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []}
+        },
+        {
+          "id": 4,
+          "title": "Network Receive (MB/s)",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "name": "Prometheus"},
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+          "targets": [{"expr": "sum by (instance) (rate(node_network_receive_bytes_total{device!=\"lo\"}[5m])) / 1024 / 1024", "legendFormat": "{{instance}}", "refId": "A"}],
+          "fieldConfig": {"defaults": {"unit": "MBs"}, "overrides": []}
+        },
+        {
+          "id": 5,
+          "title": "Network Transmit (MB/s)",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "name": "Prometheus"},
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+          "targets": [{"expr": "sum by (instance) (rate(node_network_transmit_bytes_total{device!=\"lo\"}[5m])) / 1024 / 1024", "legendFormat": "{{instance}}", "refId": "A"}],
+          "fieldConfig": {"defaults": {"unit": "MBs"}, "overrides": []}
+        },
+        {
+          "id": 6,
+          "title": "Node Uptime",
+          "type": "stat",
+          "datasource": {"type": "prometheus", "name": "Prometheus"},
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+          "targets": [{"expr": "time() - node_boot_time_seconds", "legendFormat": "{{instance}}", "refId": "A"}],
+          "fieldConfig": {"defaults": {"unit": "dtdurations"}, "overrides": []}
+        },
+        {
+          "id": 7,
+          "title": "CPU Utilization per Core",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "name": "Prometheus"},
+          "gridPos": {"h": 8, "w": 24, "x": 0, "y": 24},
+          "targets": [{"expr": "100 * (1 - avg by (instance, cpu) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))", "legendFormat": "{{instance}} / CPU {{cpu}}", "refId": "A"}],
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []}
+        }
+      ]
+    }
