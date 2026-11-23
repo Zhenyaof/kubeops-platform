@@ -25,7 +25,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: backend
-          image: localhost/kubeops-backend:test
+          image: localhost/kubeops-backend:d82421c
           imagePullPolicy: Never
           ports:
             - name: http
