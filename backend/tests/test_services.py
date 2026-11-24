@@ -19,7 +19,7 @@ def test_services_without_kubernetes_config(monkeypatch):
         mock_get_core_v1_api
     )
 
-    response = client.get("/api/v1/services")
+    response = client.get("/api/v1/cluster/services")
 
     assert response.status_code == 503
     assert response.json()["detail"] == "Kubernetes configuration is missing or invalid"
@@ -51,7 +51,7 @@ def test_get_services_success(monkeypatch):
         lambda: mock_api
     )
 
-    response = client.get("/api/v1/services")
+    response = client.get("/api/v1/cluster/services")
 
     assert response.status_code == 200
     assert response.json() == [
@@ -77,7 +77,7 @@ def test_get_services_empty(monkeypatch):
         lambda: mock_api
     )
 
-    response = client.get("/api/v1/services")
+    response = client.get("/api/v1/cluster/services")
 
     assert response.status_code == 200
     assert response.json() == []
@@ -96,7 +96,7 @@ def test_services_forbidden(monkeypatch):
         lambda: mock_api
     )
 
-    response = client.get("/api/v1/services")
+    response = client.get("/api/v1/cluster/services")
 
     assert response.status_code == 403
     assert response.json()["detail"] == "You don't have permission to access services"
@@ -115,7 +115,7 @@ def test_services_api_error(monkeypatch):
         lambda: mock_api
     )
 
-    response = client.get("/api/v1/services")
+    response = client.get("/api/v1/cluster/services")
 
     assert response.status_code == 500
     assert response.json()["detail"] == "Kubernetes API error"

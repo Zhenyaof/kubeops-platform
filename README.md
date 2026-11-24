@@ -83,9 +83,9 @@ The FastAPI backend communicates with the Kubernetes API and provides read-only 
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/health` | Backend health check |
-| GET | `/api/v1/pods` | Retrieve Kubernetes Pods |
-| GET | `/api/v1/nodes` | Retrieve Kubernetes Nodes |
-| GET | `/api/v1/services` | Retrieve Kubernetes Services |
+| GET | `/api/v1/cluster/pods` | Retrieve Kubernetes Pods with readiness and restart counts |
+| GET | `/api/v1/cluster/nodes` | Retrieve Kubernetes Nodes |
+| GET | `/api/v1/cluster/services` | Retrieve Kubernetes Services |
 | GET | `/docs` | Interactive Swagger API documentation |
 
 ### Kubernetes Integration

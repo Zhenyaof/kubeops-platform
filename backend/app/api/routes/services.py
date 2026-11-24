@@ -12,7 +12,7 @@ from app.schemas.service import ServiceResponse
 logger = logging.getLogger(__name__)
 
 router = APIRouter(
-    prefix="/api/v1",
+    prefix="/api/v1/cluster",
     tags=["Services"]
 )
 

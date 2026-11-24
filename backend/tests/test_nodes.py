@@ -2,6 +2,7 @@
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
+from kubernetes.config.config_exception import ConfigException
 from app.main import app
 from app.api.routes import nodes
 
@@ -9,8 +10,17 @@ from app.api.routes import nodes
 client = TestClient(app)
 
 
-def test_nodes_without_kubernetes_config():
-    response = client.get("/api/v1/nodes")
+def test_nodes_without_kubernetes_config(monkeypatch):
+    def mock_get_core_v1_api():
+        raise ConfigException("Kubernetes config not found")
+
+    monkeypatch.setattr(
+        nodes,
+        "get_core_v1_api",
+        mock_get_core_v1_api
+    )
+
+    response = client.get("/api/v1/cluster/nodes")
 
     assert response.status_code == 503
     assert response.json() == {
@@ -57,7 +67,7 @@ def test_get_nodes_success(monkeypatch):
         lambda: fake_client
     )
 
-    response = client.get("/api/v1/nodes")
+    response = client.get("/api/v1/cluster/nodes")
 
     assert response.status_code == 200
 
@@ -105,7 +115,7 @@ def test_get_nodes_not_ready(monkeypatch):
         lambda: fake_client
     )
 
-    response = client.get("/api/v1/nodes")
+    response = client.get("/api/v1/cluster/nodes")
 
     assert response.status_code == 200
 
@@ -154,7 +164,7 @@ def test_get_nodes_without_role(monkeypatch):
         lambda: fake_client
     )
 
-    response = client.get("/api/v1/nodes")
+    response = client.get("/api/v1/cluster/nodes")
 
     assert response.status_code == 200
 

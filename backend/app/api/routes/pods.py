@@ -13,7 +13,7 @@ from app.schemas.pod import PodResponse
 logger = logging.getLogger(__name__)
 
 router = APIRouter(
-    prefix="/api/v1",
+    prefix="/api/v1/cluster",
     tags=["Pods"]
 )
 
@@ -28,13 +28,23 @@ def get_pods():
         result = []
 
         for pod in pods.items:
+            container_statuses = pod.status.container_statuses or []
+
             result.append(
                 PodResponse(
                     name=pod.metadata.name,
                     namespace=pod.metadata.namespace,
                     status=pod.status.phase,
                     node=pod.spec.node_name,
-                    pod_ip=pod.status.pod_ip
+                    pod_ip=pod.status.pod_ip,
+                    ready_containers=sum(
+                        1 for status in container_statuses if status.ready
+                    ),
+                    total_containers=len(pod.spec.containers or []),
+                    restart_count=sum(
+                        status.restart_count or 0
+                        for status in container_statuses
+                    )
                 )
             )
 
