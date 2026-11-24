@@ -12,10 +12,17 @@ data:
       receiver: default-receiver
       group_by:
         - alertname
+        - namespace
         - instance
       group_wait: 30s
       group_interval: 5m
       repeat_interval: 4h
+      routes:
+        - matchers:
+            - severity="critical"
+          receiver: default-receiver
+          group_wait: 10s
+          repeat_interval: 1h
 
     receivers:
       - name: default-receiver
