@@ -54,3 +54,14 @@ data:
             annotations:
               summary: Monitoring target unavailable
               description: "Prometheus target {{ $labels.job }} at {{ $labels.instance }} is down."
+
+      - name: kubernetes-pod-health
+        rules:
+          - alert: KubernetesPodContainerRestarts
+            expr: increase(kube_pod_container_status_restarts_total[10m]) > 0
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: Container restart detected
+              description: "Container {{ $labels.container }} in pod {{ $labels.namespace }}/{{ $labels.pod }} has restarted within the last 10 minutes."
