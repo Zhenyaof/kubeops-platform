@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-alert-rules
+  namespace: monitoring
+data:
+  node-alerts.yml: |
+    groups:
+      - name: node-health
+        rules:
+          - alert: HighNodeCPU
+            expr: |
+              100 * (1 - avg by (instance) (
+                rate(node_cpu_seconds_total{mode="idle"}[5m])
+              )) > 80
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: High CPU utilization
+              description: "Node {{ $labels.instance }} CPU utilization is above 80%."
+
+          - alert: HighNodeMemory
+            expr: |
+              100 * (1 -
+                node_memory_MemAvailable_bytes /
+                node_memory_MemTotal_bytes
+              ) > 85
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: High memory utilization
+              description: "Node {{ $labels.instance }} memory utilization is above 85%."
+
+          - alert: LowNodeDiskSpace
+            expr: |
+              100 * (
+                node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} /
+                node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"}
+              ) < 15
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: Low root filesystem space
+              description: "Node {{ $labels.instance }} has less than 15% root filesystem space available."
+
+          - alert: MonitoringTargetDown
+            expr: up == 0
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: Monitoring target unavailable
+              description: "Prometheus target {{ $labels.job }} at {{ $labels.instance }} is down."
+
+      - name: kubernetes-pod-health
+        rules:
+          - alert: KubernetesPodContainerRestarts
+            expr: increase(kube_pod_container_status_restarts_total[10m]) > 0
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: Container restart detected
+              description: "Container {{ $labels.container }} in pod {{ $labels.namespace }}/{{ $labels.pod }} has restarted within the last 10 minutes."
