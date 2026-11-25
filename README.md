@@ -22,6 +22,8 @@ The project combines a FastAPI backend with Kubernetes-native infrastructure com
 - Containerized workloads and Kubernetes deployment manifests.
 - Persistent storage for monitoring and logging components.
 - Automated backend tests.
+- Automated Kubernetes manifest validation.
+- GitHub Actions CI pipeline for infrastructure validation.
 
 ## Architecture
 
@@ -81,7 +83,10 @@ The project combines a FastAPI backend with Kubernetes-native infrastructure com
 | Host Metrics | Node Exporter |
 | Kubernetes Metrics | kube-state-metrics |
 | API Testing | pytest |
+| Infrastructure Testing | Python unittest |
+| CI/CD | GitHub Actions |
 | Kubernetes Integration | Kubernetes Python Client |
+| Manifest Validation | Python, PyYAML |
 
 ## Development Branches
 
@@ -156,6 +161,76 @@ Run automated tests using pytest:
 ```bash
 python -m pytest -v
 ```
+
+### Infrastructure Validation
+
+KubeOps includes a Python-based Kubernetes manifest validator to perform structural checks on deployment and monitoring manifests.
+
+Run the validator from the repository root:
+
+```bash
+python3 scripts/validate_manifests.py
+```
+
+The validator checks:
+
+- YAML parsing and syntax.
+- Required Kubernetes resource fields, including `apiVersion`, `kind`, and `metadata.name`.
+- Duplicate resource definitions.
+- Deployment, DaemonSet, and StatefulSet selector consistency with Pod template labels.
+
+The validator currently scans:
+
+- `deploy/kubernetes/`
+- `deploy/monitoring/`
+
+This is a custom structural validation tool. It does not replace full Kubernetes API schema validation.
+
+### Manifest Validator Tests
+
+Run the automated unit tests:
+
+```bash
+python3 -m unittest discover -s scripts/tests -v
+```
+
+The test suite covers:
+
+- Valid Kubernetes manifests.
+- Invalid YAML syntax.
+- Duplicate resource definitions.
+- Mismatched workload selectors.
+
+Check Python syntax:
+
+```bash
+python3 -m py_compile scripts/validate_manifests.py scripts/tests/test_validate_manifests.py
+```
+
+### Continuous Integration
+
+KubeOps uses GitHub Actions to automatically execute infrastructure validation checks.
+
+The workflow is defined in:
+
+`.github/workflows/validation.yml`
+
+The pipeline runs on:
+
+- Pushes to `main` and `devops`.
+- Pull requests targeting `main` and `devops`.
+- Manual workflow dispatch.
+
+The workflow performs:
+
+1. Repository checkout.
+2. Python 3.12 environment setup.
+3. PyYAML dependency installation.
+4. Kubernetes manifest validation.
+5. Manifest validator unit tests.
+6. Python syntax checks.
+
+This provides automated validation before infrastructure changes are integrated into the project.
 
 ## Monitoring and Observability
 
@@ -575,6 +650,9 @@ Alloy requires host log access to collect container logs and runs with the files
 
 ```text
 kubeops-platform/
+├── .github/
+│   └── workflows/
+│       └── validation.yml
 ├── backend/
 │   ├── app/
 │   ├── tests/
@@ -597,6 +675,9 @@ kubeops-platform/
 ├── infrastructure/
 ├── logging/
 ├── scripts/
+│   ├── validate_manifests.py
+│   └── tests/
+│       └── test_validate_manifests.py
 ├── security/
 └── README.md
 ```
@@ -627,12 +708,16 @@ kubeops-platform/
 - [x] CRI log parsing and forwarding to Loki.
 - [x] Grafana Loki datasource provisioning.
 - [x] Centralized log exploration through Grafana.
+- [x] Kubernetes manifest validation script.
+- [x] Automated manifest validator unit tests.
+- [x] GitHub Actions validation workflow.
+- [x] Infrastructure validation documentation.
 
 ## Future Improvements
 
 - [ ] Configure external Alertmanager notification receivers.
 - [ ] Expand Kubernetes resource monitoring.
 - [ ] Add additional Grafana dashboards.
-- [ ] Expand infrastructure validation and automated testing.
+- [ ] Expand automated infrastructure test coverage.
 - [ ] Implement additional backend resource endpoints.
 - [ ] Improve operational documentation and runbooks.
