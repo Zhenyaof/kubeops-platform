@@ -1,12 +1,12 @@
 # KubeOps Platform
 
-A collaborative Kubernetes Cluster Management and Monitoring Platform built with FastAPI, Kubernetes, Prometheus, Alertmanager, and Grafana.
+A collaborative Kubernetes Cluster Management and Monitoring Platform built with FastAPI, Kubernetes, Prometheus, Alertmanager, Grafana, and Loki.
 
 ## Project Overview
 
-KubeOps is designed to provide Kubernetes resource visibility, infrastructure monitoring, and operational observability through a centralized platform.
+KubeOps is designed to provide Kubernetes resource visibility, infrastructure monitoring, centralized logging, and operational observability through a unified platform.
 
-The project combines a FastAPI backend with Kubernetes-native infrastructure components to collect metrics, monitor cluster health, detect operational issues, and visualize infrastructure performance.
+The project combines a FastAPI backend with Kubernetes-native infrastructure components to collect metrics, monitor cluster health, detect operational issues, centralize container logs, and visualize infrastructure performance.
 
 ### Core Features
 
@@ -16,38 +16,54 @@ The project combines a FastAPI backend with Kubernetes-native infrastructure com
 - Alert rules for node health and Kubernetes Pod container restarts.
 - Alertmanager integration for alert grouping and severity-based routing.
 - Grafana dashboards for infrastructure visualization.
+- Centralized Kubernetes container log collection using Grafana Alloy.
+- Log aggregation, storage, and querying through Grafana Loki.
+- Grafana integration with Prometheus and Loki datasources.
 - Containerized workloads and Kubernetes deployment manifests.
-- Persistent storage for monitoring components.
+- Persistent storage for monitoring and logging components.
+- Automated backend tests.
 
 ## Architecture
 
 ```text
-                    Kubernetes Cluster
-                           |
-             +-------------+-------------+
-             |                           |
-             v                           v
-        FastAPI Backend             Monitoring Stack
-             |                           |
-             v                 +---------+----------+
-       Kubernetes API          |                    |
-             |                 v                    v
-             |            Node Exporter      kube-state-metrics
-             |                 |                    |
-             |                 +---------+----------+
-             |                           |
-             |                           v
-             |                       Prometheus
-             |                           |
-             |                    +------+------+
-             |                    |             |
-             |                    v             v
-             |                Grafana      Alertmanager
-             |                Dashboard   Alert Routing
-             |
-             v
-       Kubernetes Resources
-       Pods / Nodes / Services
+                         Kubernetes Cluster
+                                |
+                  +-------------+-------------+
+                  |                           |
+                  v                           v
+             FastAPI Backend             Monitoring Stack
+                  |                           |
+                  v                  +--------+---------+
+             Kubernetes API          |                  |
+                  |                  v                  v
+                  |             Node Exporter     kube-state-metrics
+                  |                  |                  |
+                  |                  +--------+---------+
+                  |                           |
+                  |                           v
+                  |                       Prometheus
+                  |                           |
+                  |                    +------+------+
+                  |                    |             |
+                  |                    v             v
+                  |                 Grafana      Alertmanager
+                  |                 Dashboard   Alert Routing
+                  |
+                  |             Kubernetes Resources
+                  |             Pods / Nodes / Services
+                  |
+                  |             Container Logs
+                  |                    |
+                  |                    v
+                  |                  Alloy
+                  |                    |
+                  |                    v
+                  |                   Loki
+                  |                    |
+                  +--------------------+
+                                       |
+                                       v
+                               Grafana Log Explorer
 ```
 
 ## Technology Stack
@@ -60,6 +76,8 @@ The project combines a FastAPI backend with Kubernetes-native infrastructure com
 | Infrastructure Monitoring | Prometheus |
 | Alert Management | Alertmanager |
 | Visualization | Grafana |
+| Centralized Logging | Grafana Loki |
+| Log Collection | Grafana Alloy |
 | Host Metrics | Node Exporter |
 | Kubernetes Metrics | kube-state-metrics |
 | API Testing | pytest |
@@ -73,6 +91,7 @@ The project combines a FastAPI backend with Kubernetes-native infrastructure com
 | `devops` | Kubernetes, infrastructure, security, logging, Docker, CI/CD |
 | `backend` | Python, FastAPI, API development, integration, testing |
 | `feat/prometheus-alertmanager` | Prometheus alerting and Alertmanager integration |
+| `feat/loki-centralized-logging` | Loki deployment, Alloy log collection, and Grafana logging integration |
 
 ## Backend
 
@@ -148,9 +167,11 @@ The monitoring stack is deployed in the Kubernetes `monitoring` namespace.
 |---|---|---|
 | Prometheus | v3.5.0 | Metrics collection, storage, and alert evaluation |
 | Alertmanager | v0.28.1 | Alert grouping and routing |
-| Grafana | v12.2.0 | Metrics visualization and dashboards |
+| Grafana | v12.2.0 | Metrics visualization and log exploration |
 | Node Exporter | v1.9.1 | Host-level metrics collection |
 | kube-state-metrics | v2.15.0 | Kubernetes object state metrics |
+| Alloy | v1.8.3 | Kubernetes container log collection and forwarding |
+| Loki | v3.5.0 | Centralized log storage and querying |
 
 ### Prometheus
 
@@ -235,7 +256,28 @@ Alertmanager uses persistent storage through a 1 GiB PVC.
 
 ### Grafana
 
-Grafana is provisioned with a Prometheus datasource and a dashboard named:
+Grafana provides a unified interface for infrastructure metrics and centralized Kubernetes logs.
+
+The deployment includes:
+
+- Prometheus datasource provisioning.
+- Loki datasource provisioning.
+- KubeOps node monitoring dashboard.
+- Persistent storage through a 5 GiB PVC.
+- Kubernetes Secret-based administrator credentials.
+
+The Grafana Deployment expects a Kubernetes Secret named `grafana-admin` containing `admin-user` and `admin-password` keys. Credentials must be supplied securely and must never be committed to the repository.
+
+**Provisioned datasources**
+
+| Datasource | Type | Internal Service URL |
+|---|---|---|
+| Prometheus | Prometheus | `http://prometheus.monitoring.svc.cluster.local:9090` |
+| Loki | Loki | `http://loki.monitoring.svc.cluster.local:3100` |
+
+Datasource configuration is maintained in the `grafana-datasources` ConfigMap in:
+
+`deploy/monitoring/grafana.yaml`
 
 **KubeOps - Node Overview**
 
@@ -251,9 +293,106 @@ The dashboard includes seven monitoring panels:
 
 The dashboard refresh interval is 30 seconds.
 
-Grafana uses persistent storage through a 5 GiB PVC.
+### Centralized Logging with Loki and Alloy
 
-The Grafana Deployment expects a Kubernetes Secret named `grafana-admin` containing `admin-user` and `admin-password` keys. Credentials must be supplied securely and must never be committed to the repository.
+KubeOps uses Grafana Alloy and Grafana Loki to implement centralized Kubernetes container logging.
+
+The logging pipeline is:
+
+```text
+Kubernetes Containers
+        |
+        v
+/var/log/containers/*.log
+        |
+        v
+Grafana Alloy
+        |
+        | CRI log parsing
+        v
+Loki Write API
+        |
+        v
+Grafana Loki
+        |
+        v
+Grafana Explore
+```
+
+**Grafana Alloy**
+
+Alloy runs as a DaemonSet in the `monitoring` namespace.
+
+Its responsibilities include:
+
+- Reading container log files from `/var/log/containers`.
+- Collecting logs from Kubernetes workloads on the node.
+- Parsing CRI-formatted log entries.
+- Forwarding log streams to Loki through its Kubernetes Service.
+- Maintaining Alloy state using a host-mounted directory.
+
+Configuration:
+
+`deploy/monitoring/alloy.yaml`
+
+The Alloy configuration uses static file matching rather than Kubernetes API discovery.
+
+Security configuration includes:
+
+- Disabled privilege escalation.
+- Dropped Linux capabilities.
+- Read-only root filesystem.
+- Read-only mounts for container log directories.
+- Dedicated ServiceAccount with automatic token mounting disabled.
+
+Alloy runs as root because access to the host container log files requires the corresponding filesystem permissions.
+
+**Grafana Loki**
+
+Loki provides centralized log aggregation and querying.
+
+Configuration:
+
+`deploy/monitoring/loki.yaml`
+
+Deployment characteristics:
+
+- Loki version: `3.5.0`.
+- Single-replica Kubernetes Deployment.
+- HTTP service on port `3100`.
+- ClusterIP Service.
+- Filesystem-based log storage.
+- TSDB index with schema version `v13`.
+- Persistent storage using a 2 GiB PVC.
+- Configured log retention period of 72 hours.
+- Retention management through the Loki compactor.
+
+Loki runs as a non-root user with dropped Linux capabilities and a RuntimeDefault seccomp profile.
+
+The 72-hour retention setting defines the configured retention period. Actual storage capacity remains dependent on log volume and the available 2 GiB persistent volume.
+
+**Log Exploration with Grafana**
+
+To explore logs:
+
+1. Open Grafana.
+2. Navigate to Explore.
+3. Select the Loki datasource.
+4. Enter a LogQL query.
+
+Example query for Kubernetes container logs:
+
+```logql
+{job="kubernetes"}
+```
+
+Additional filtering can be performed using available labels such as:
+
+- `filename`
+- `stream`
+- `service_name`
+
+The logging pipeline has been validated by querying Loki and retrieving actual Kubernetes container log streams through its API. Grafana's Loki datasource connection and log exploration have also been verified.
 
 ## Monitoring Deployment
 
@@ -283,6 +422,12 @@ Check Deployments:
 
 ```bash
 kubectl get deployments -n monitoring
+```
+
+Check DaemonSets:
+
+```bash
+kubectl get daemonsets -n monitoring
 ```
 
 ### Accessing Monitoring Interfaces
@@ -318,6 +463,16 @@ kubectl port-forward -n monitoring svc/grafana 3000:3000
 Open:
 
 `http://localhost:3000`
+
+**Loki**
+
+```bash
+kubectl port-forward -n monitoring svc/loki 3100:3100
+```
+
+Check readiness:
+
+`http://localhost:3100/ready`
 
 ## Monitoring Validation
 
@@ -357,9 +512,48 @@ kubectl exec -n monitoring deployment/alertmanager -- \
   --config.file=/etc/alertmanager/alertmanager.yml
 ```
 
+Check Loki readiness:
+
+```bash
+kubectl exec -n monitoring deployment/loki -- \
+  wget -qO- http://localhost:3100/ready
+```
+
+Inspect available Loki labels:
+
+```bash
+kubectl port-forward -n monitoring svc/loki 3100:3100
+```
+
+In another terminal:
+
+```bash
+curl -s http://localhost:3100/loki/api/v1/labels
+```
+
+Query recent Kubernetes logs:
+
+```bash
+curl -G -s "http://localhost:3100/loki/api/v1/query_range" \
+  --data-urlencode 'query={job="kubernetes"}' \
+  --data-urlencode 'limit=5'
+```
+
+Check Alloy DaemonSet status:
+
+```bash
+kubectl get daemonset alloy -n monitoring
+```
+
+Inspect Alloy logs:
+
+```bash
+kubectl logs -n monitoring daemonset/alloy --tail=50
+```
+
 ## Security
 
-Security controls implemented across the monitoring stack include:
+Security controls implemented across the platform include:
 
 - Kubernetes ServiceAccounts and RBAC.
 - Least-privilege permissions for monitoring components.
@@ -368,10 +562,14 @@ Security controls implemented across the monitoring stack include:
 - Disabled privilege escalation where configured.
 - Dropped Linux capabilities where configured.
 - Read-only root filesystems for selected components.
-- Persistent storage for monitoring data.
+- Read-only mounts for host log directories where applicable.
+- Persistent storage for monitoring and logging data.
 - Kubernetes Secrets for Grafana credentials.
+- Disabled automatic ServiceAccount token mounting for Alloy.
 
 Node Exporter requires host-level visibility to collect infrastructure metrics and therefore uses host networking and host PID access.
+
+Alloy requires host log access to collect container logs and runs with the filesystem permissions needed for that purpose.
 
 ## Repository Structure
 
@@ -390,6 +588,8 @@ kubeops-platform/
 │       ├── alertmanager.yaml
 │       ├── node-exporter.yaml
 │       ├── kube-state-metrics.yaml
+│       ├── alloy.yaml
+│       ├── loki.yaml
 │       ├── grafana.yaml
 │       └── grafana-dashboard.yaml
 ├── docker/
@@ -422,6 +622,11 @@ kubeops-platform/
 - [x] Alertmanager deployment and persistent storage.
 - [x] Alert grouping and severity-based routing.
 - [x] Prometheus-to-Alertmanager integration verification.
+- [x] Loki deployment with persistent storage.
+- [x] Grafana Alloy DaemonSet for Kubernetes container log collection.
+- [x] CRI log parsing and forwarding to Loki.
+- [x] Grafana Loki datasource provisioning.
+- [x] Centralized log exploration through Grafana.
 
 ## Future Improvements
 
