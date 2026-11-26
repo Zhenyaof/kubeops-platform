@@ -52,7 +52,7 @@ The project combines a FastAPI backend with Kubernetes-native infrastructure com
                   |                 Dashboard   Alert Routing
                   |
                   |             Kubernetes Resources
-                  |             Pods / Nodes / Services
+                  |             Pods / Nodes / Services / Deployments
                   |
                   |             Container Logs
                   |                    |
@@ -110,6 +110,7 @@ The FastAPI backend communicates with the Kubernetes API and provides read-only 
 | GET | `/api/v1/cluster/pods` | Retrieve Kubernetes Pods with readiness and restart counts |
 | GET | `/api/v1/cluster/nodes` | Retrieve Kubernetes Nodes |
 | GET | `/api/v1/cluster/services` | Retrieve Kubernetes Services |
+| GET | `/api/v1/cluster/deployments` | Retrieve Kubernetes Deployments with replica counts and rollout status |
 | GET | `/docs` | Interactive Swagger API documentation |
 
 ### Kubernetes Integration
@@ -689,6 +690,7 @@ kubeops-platform/
 - [x] Kubernetes Pods API.
 - [x] Kubernetes Nodes API.
 - [x] Kubernetes Services API.
+- [x] Kubernetes Deployments API with rollout status.
 - [x] Kubernetes Python client integration.
 - [x] Local and in-cluster Kubernetes configuration.
 - [x] Backend automated tests.
