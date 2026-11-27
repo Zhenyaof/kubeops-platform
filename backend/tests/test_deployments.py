@@ -111,6 +111,30 @@ def test_rollout_not_observed_yet(monkeypatch):
     assert get_single_deployment()["rollout_status"] == "progressing"
 
 
+def test_rollout_scaling_down_excess_replicas(monkeypatch):
+    # Scaled from 5 to 3 replicas: 2 extra Pods are still shutting down
+    deployment = make_deployment(desired=3, replicas=5, updated=5, available=5)
+    mock_api_with(monkeypatch, [deployment])
+
+    assert get_single_deployment()["rollout_status"] == "progressing"
+
+
+def test_progressing_condition_true_is_not_failed(monkeypatch):
+    # Only a Progressing condition with status "False" means the rollout failed
+    deployment = make_deployment(
+        conditions=[
+            SimpleNamespace(
+                type="Progressing",
+                status="True",
+                reason="ProgressDeadlineExceeded"
+            )
+        ]
+    )
+    mock_api_with(monkeypatch, [deployment])
+
+    assert get_single_deployment()["rollout_status"] == "complete"
+
+
 def test_rollout_failed(monkeypatch):
     deployment = make_deployment(
         updated=1,

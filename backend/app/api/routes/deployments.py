@@ -26,7 +26,9 @@ def get_desired_replicas(deployment):
 
 
 def get_rollout_status(deployment):
-    # Same checks as "kubectl rollout status"
+    # Based on "kubectl rollout status", but stricter: the rollout is only
+    # complete once replica counts match exactly, so excess replicas still
+    # being scaled down count as progressing
     status = deployment.status
     desired = get_desired_replicas(deployment)
     updated = status.updated_replicas or 0
@@ -36,6 +38,7 @@ def get_rollout_status(deployment):
     for condition in status.conditions or []:
         if (
             condition.type == "Progressing"
+            and condition.status == "False"
             and condition.reason == "ProgressDeadlineExceeded"
         ):
             return "failed"
@@ -43,7 +46,11 @@ def get_rollout_status(deployment):
     if (status.observed_generation or 0) < (deployment.metadata.generation or 0):
         return "progressing"
 
-    if updated < desired or total > updated or available < updated:
+    if (
+        updated != desired
+        or total != updated
+        or available != updated
+    ):
         return "progressing"
 
     return "complete"
