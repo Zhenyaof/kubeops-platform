@@ -155,6 +155,41 @@ Available endpoints:
 - Swagger UI: `http://127.0.0.1:8000/docs`
 - Health check: `http://127.0.0.1:8000/health`
 
+### Running with Podman Compose
+
+KubeOps also supports running the backend locally using rootless Podman and Podman Compose.
+
+The host Kubernetes kubeconfig is mounted read-only. Rootless Podman uses user-namespace mapping to provide secure access without changing host file permissions.
+
+Build the backend image from the repository root:
+
+    podman build -t localhost/kubeops-backend:slim-test -f backend/Dockerfile backend
+
+Start the backend:
+
+    podman-compose up -d
+
+Verify the API:
+
+    curl http://127.0.0.1:8000/health
+    curl http://127.0.0.1:8000/api/v1/cluster/nodes
+    curl http://127.0.0.1:8000/api/v1/cluster/pods
+    curl http://127.0.0.1:8000/api/v1/cluster/services
+    curl http://127.0.0.1:8000/api/v1/cluster/deployments
+
+Stop the backend:
+
+    podman-compose down
+
+**Runtime considerations:**
+
+- Requires Podman, Podman Compose, and a locally accessible Kubernetes cluster.
+- The kubeconfig is mounted at `/run/kube/config` with read-only access.
+- The container runs as UID/GID `10001:10001`.
+- Rootless Podman uses `keep-id` user-namespace mapping.
+- Host networking provides access to the local Kubernetes API server.
+- The API listens on `127.0.0.1:8000` for local development.
+
 ### Backend Testing
 
 Run automated tests using pytest:
