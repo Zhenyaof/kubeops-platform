@@ -10,7 +10,14 @@ rules:
       - services
       - namespaces
       - nodes
+      - events
     verbs: ["get", "list", "watch"]
+
+  # Pod logs
+  - apiGroups: [""]
+    resources:
+      - pods/log
+    verbs: ["get"]
 
   # Applications resources
   - apiGroups: ["apps"]
