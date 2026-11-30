@@ -52,6 +52,14 @@ async def handle_api_error(request: Request, exc: ApiException):
             }
         )
 
+    if exc.status == 404:
+        logger.info("Kubernetes resource not found: %s", request.url.path)
+
+        return JSONResponse(
+            status_code=404,
+            content={"detail": "Kubernetes resource not found"}
+        )
+
     logger.error(
         "Kubernetes API returned an error with status %s",
         exc.status

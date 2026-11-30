@@ -112,6 +112,7 @@ The FastAPI backend communicates with the Kubernetes API and provides read-only 
 | GET | `/api/v1/cluster/services` | Retrieve Kubernetes Services |
 | GET | `/api/v1/cluster/deployments` | Retrieve Kubernetes Deployments with replica counts and rollout status |
 | GET | `/api/v1/cluster/namespaces` | Retrieve Kubernetes Namespaces with status and creation time |
+| GET | `/api/v1/cluster/pods/{namespace}/{pod_name}` | Retrieve one Pod with conditions and per-container status |
 | GET | `/docs` | Interactive Swagger API documentation |
 
 The Pods, Services and Deployments endpoints accept an optional `namespace` query parameter:
@@ -120,13 +121,56 @@ The Pods, Services and Deployments endpoints accept an optional `namespace` quer
 
 Without it, they return resources from all namespaces. The value must be a valid Kubernetes namespace name (lowercase letters, numbers and `-`, at most 63 characters); otherwise the API returns `422`.
 
+### Pod Details
+
+`GET /api/v1/cluster/pods/{namespace}/{pod_name}` returns the Pod summary plus its conditions and the state of each container, including why the last run stopped:
+
+```json
+{
+  "name": "web-7d9f",
+  "namespace": "default",
+  "status": "Running",
+  "node": "worker-01",
+  "pod_ip": "10.244.0.5",
+  "ready_containers": 0,
+  "total_containers": 1,
+  "restart_count": 5,
+  "start_time": "2026-11-01T12:00:00Z",
+  "conditions": [
+    {
+      "type": "Ready",
+      "status": "False",
+      "reason": "ContainersNotReady",
+      "message": "containers with unready status: [app]",
+      "last_transition_time": "2026-11-01T12:05:00Z"
+    }
+  ],
+  "containers": [
+    {
+      "name": "app",
+      "image": "example/app:1.0",
+      "ready": false,
+      "restart_count": 5,
+      "state": "waiting",
+      "state_reason": "CrashLoopBackOff",
+      "state_message": "back-off 5m0s restarting failed container",
+      "last_termination_reason": "OOMKilled",
+      "last_termination_exit_code": 137
+    }
+  ]
+}
+```
+
+`state` is one of `running`, `waiting`, `terminated` or `unknown` (no status yet, e.g. the Pod is not scheduled).
+
 ### Error Responses
 
 Kubernetes errors are handled in one place (`backend/app/core/errors.py`) and return the same responses on every endpoint:
 
 | Status | When |
 |---|---|
-| `422` | Invalid request parameters, such as an invalid namespace name |
+| `422` | Invalid request parameters, such as an invalid namespace or Pod name |
+| `404` | The requested resource (for example a Pod or its namespace) does not exist |
 | `403` | The backend ServiceAccount is not allowed to read the resource |
 | `503` | The Kubernetes configuration is missing or the cluster is unreachable |
 | `500` | Any other Kubernetes API error |
@@ -747,6 +791,7 @@ kubeops-platform/
 - [x] Namespace filtering for Pods, Services and Deployments.
 - [x] Centralized Kubernetes error handling.
 - [x] Kubernetes Namespaces API.
+- [x] Pod Details API with conditions and container states.
 - [x] Kubernetes Python client integration.
 - [x] Local and in-cluster Kubernetes configuration.
 - [x] Backend automated tests.
