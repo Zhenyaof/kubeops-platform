@@ -111,6 +111,7 @@ The FastAPI backend communicates with the Kubernetes API and provides read-only 
 | GET | `/api/v1/cluster/nodes` | Retrieve Kubernetes Nodes |
 | GET | `/api/v1/cluster/services` | Retrieve Kubernetes Services |
 | GET | `/api/v1/cluster/deployments` | Retrieve Kubernetes Deployments with replica counts and rollout status |
+| GET | `/api/v1/cluster/namespaces` | Retrieve Kubernetes Namespaces with status and creation time |
 | GET | `/docs` | Interactive Swagger API documentation |
 
 The Pods, Services and Deployments endpoints accept an optional `namespace` query parameter:
@@ -745,6 +746,7 @@ kubeops-platform/
 - [x] Kubernetes Deployments API with rollout status.
 - [x] Namespace filtering for Pods, Services and Deployments.
 - [x] Centralized Kubernetes error handling.
+- [x] Kubernetes Namespaces API.
 - [x] Kubernetes Python client integration.
 - [x] Local and in-cluster Kubernetes configuration.
 - [x] Backend automated tests.
