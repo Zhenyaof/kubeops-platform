@@ -30,6 +30,17 @@ NamespacePath = Annotated[
     )
 ]
 
+ContainerQuery = Annotated[
+    str | None,
+    Query(
+        min_length=1,
+        max_length=63,
+        pattern=NAMESPACE_PATTERN,
+        description="Container name. Required when the Pod has more than one container",
+        examples=["app"]
+    )
+]
+
 PodNamePath = Annotated[
     str,
     Path(

@@ -1,3 +1,4 @@
+import json
 import logging
 
 from fastapi import FastAPI, Request
@@ -19,6 +20,17 @@ def get_resource_name(request: Request):
         return str(tags[0]).lower()
 
     return "this resource"
+
+
+def get_kubernetes_message(exc: ApiException):
+    # Kubernetes puts a readable reason in the "message" field of the body,
+    # e.g. "previous terminated container "app" in pod "web" not found"
+    try:
+        message = json.loads(exc.body).get("message")
+    except (TypeError, ValueError, AttributeError):
+        message = None
+
+    return message or "Invalid request to the Kubernetes API"
 
 
 async def handle_config_error(request: Request, exc: ConfigException):
@@ -50,6 +62,14 @@ async def handle_api_error(request: Request, exc: ApiException):
             content={
                 "detail": f"You don't have permission to access {resource}"
             }
+        )
+
+    if exc.status == 400:
+        logger.info("Kubernetes rejected the request: %s", request.url.path)
+
+        return JSONResponse(
+            status_code=400,
+            content={"detail": get_kubernetes_message(exc)}
         )
 
     if exc.status == 404:
