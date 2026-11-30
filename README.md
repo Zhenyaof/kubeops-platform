@@ -824,3 +824,28 @@ kubeops-platform/
 - [ ] Expand automated infrastructure test coverage.
 - [ ] Implement additional backend resource endpoints.
 - [ ] Improve operational documentation and runbooks.
+
+## GitOps Deployment with Argo CD
+
+- Argo CD version: v3.6.3
+- Git repository: Zhenyaof/kubeops-platform
+- Application: kubeops-app
+- Manifest path: deploy/kubernetes
+- Target branch: main
+- Sync policy: Manual
+- Deployment status: Synced
+- Health status: Healthy
+
+### Application Verification
+
+The following endpoints were successfully tested through the Nginx LoadBalancer (192.168.166.10):
+
+| Endpoint | Result |
+|---|---|
+| /health | HTTP 200 |
+| /docs | HTTP 200 |
+| /openapi.json | HTTP 200 |
+| /api/v1/pods | HTTP 200 |
+| /api/v1/nodes | HTTP 200 |
+
+Nginx successfully forwards requests to the FastAPI backend, which communicates with the Kubernetes API.
