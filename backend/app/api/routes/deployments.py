@@ -2,6 +2,7 @@ import logging
 
 from fastapi import APIRouter
 
+from app.api.params import NamespaceQuery
 from app.services.kubernetes_service import get_apps_v1_api
 from app.schemas.deployment import DeploymentResponse
 
@@ -54,10 +55,13 @@ def get_rollout_status(deployment):
 
 
 @router.get("/deployments", response_model=list[DeploymentResponse])
-def get_deployments():
+def get_deployments(namespace: NamespaceQuery = None):
     apps_v1 = get_apps_v1_api()
 
-    deployments = apps_v1.list_deployment_for_all_namespaces()
+    if namespace:
+        deployments = apps_v1.list_namespaced_deployment(namespace)
+    else:
+        deployments = apps_v1.list_deployment_for_all_namespaces()
 
     result = []
 

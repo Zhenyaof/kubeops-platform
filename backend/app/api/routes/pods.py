@@ -3,6 +3,7 @@ import logging
 
 from fastapi import APIRouter
 
+from app.api.params import NamespaceQuery
 from app.services.kubernetes_service import get_core_v1_api
 from app.schemas.pod import PodResponse
 
@@ -16,10 +17,13 @@ router = APIRouter(
 
 
 @router.get("/pods", response_model=list[PodResponse])
-def get_pods():
+def get_pods(namespace: NamespaceQuery = None):
     v1 = get_core_v1_api()
 
-    pods = v1.list_pod_for_all_namespaces()
+    if namespace:
+        pods = v1.list_namespaced_pod(namespace)
+    else:
+        pods = v1.list_pod_for_all_namespaces()
 
     result = []
 
