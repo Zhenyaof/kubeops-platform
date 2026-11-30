@@ -9,12 +9,15 @@ from app.core.config import (
     PROJECT_DESCRIPTION,
     VERSION
 )
+from app.core.errors import register_exception_handlers
 
 app = FastAPI(
     title=PROJECT_NAME,
     description=PROJECT_DESCRIPTION,
     version=VERSION
 )
+
+register_exception_handlers(app)
 
 app.include_router(health_router)
 app.include_router(pods_router)
