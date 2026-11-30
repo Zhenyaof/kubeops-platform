@@ -4,11 +4,13 @@ from app.api.routes.pods import router as pods_router
 from app.api.routes.nodes import router as nodes_router
 from app.api.routes.health import router as health_router
 from app.api.routes.deployments import router as deployments_router
+from app.api.routes.namespaces import router as namespaces_router
 from app.core.config import (
     PROJECT_NAME,
     PROJECT_DESCRIPTION,
     VERSION
 )
+from app.core.errors import register_exception_handlers
 
 app = FastAPI(
     title=PROJECT_NAME,
@@ -16,8 +18,11 @@ app = FastAPI(
     version=VERSION
 )
 
+register_exception_handlers(app)
+
 app.include_router(health_router)
 app.include_router(pods_router)
 app.include_router(nodes_router)
 app.include_router(services_router)
 app.include_router(deployments_router)
+app.include_router(namespaces_router)
