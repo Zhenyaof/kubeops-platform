@@ -113,6 +113,8 @@ The FastAPI backend communicates with the Kubernetes API and provides read-only 
 | GET | `/api/v1/cluster/deployments` | Retrieve Kubernetes Deployments with replica counts and rollout status |
 | GET | `/api/v1/cluster/namespaces` | Retrieve Kubernetes Namespaces with status and creation time |
 | GET | `/api/v1/cluster/pods/{namespace}/{pod_name}` | Retrieve one Pod with conditions and per-container status |
+| GET | `/api/v1/cluster/pods/{namespace}/{pod_name}/logs` | Retrieve the logs of one container in a Pod |
+| GET | `/api/v1/cluster/events` | Retrieve Kubernetes Events, filtered by namespace and resource |
 | GET | `/docs` | Interactive Swagger API documentation |
 
 The Pods, Services and Deployments endpoints accept an optional `namespace` query parameter:
@@ -163,6 +165,61 @@ Without it, they return resources from all namespaces. The value must be a valid
 
 `state` is one of `running`, `waiting`, `terminated` or `unknown` (no status yet, e.g. the Pod is not scheduled).
 
+### Pod Logs
+
+`GET /api/v1/cluster/pods/{namespace}/{pod_name}/logs` returns the end of one container's log.
+
+| Query parameter | Default | Description |
+|---|---|---|
+| `container` | only container | Container name. Required when the Pod has more than one container (`400` lists the names) |
+| `tail_lines` | `100` | Number of lines from the end of the log (1 to 5000) |
+| `previous` | `false` | Return the log of the previous container, e.g. the one that crashed before a restart |
+
+    curl "http://127.0.0.1:8000/api/v1/cluster/pods/kubeops/web-7d9f/logs?tail_lines=50&previous=true"
+
+```json
+{
+  "pod": "web-7d9f",
+  "namespace": "kubeops",
+  "container": "app",
+  "previous": true,
+  "tail_lines": 50,
+  "logs": "Starting server...\nERROR: out of memory\n"
+}
+```
+
+A response is capped at 1 MiB. Logs come straight from the kubelet, so they cover only the current and the previous container. For older or deleted Pods, use Loki in Grafana.
+
+### Events
+
+`GET /api/v1/cluster/events` returns Kubernetes Events, newest first.
+
+| Query parameter | Description |
+|---|---|
+| `namespace` | Only events in this namespace |
+| `kind` | Kind of the related resource, e.g. `Pod` or `Deployment` |
+| `name` | Name of the related resource |
+| `type` | `Normal` or `Warning` |
+| `limit` | Maximum number of events (default `100`, at most `1000`) |
+
+    curl "http://127.0.0.1:8000/api/v1/cluster/events?namespace=kubeops&kind=Pod&name=web-7d9f&type=Warning"
+
+```json
+[
+  {
+    "namespace": "kubeops",
+    "type": "Warning",
+    "reason": "BackOff",
+    "message": "Back-off restarting failed container app in pod web-7d9f",
+    "object_kind": "Pod",
+    "object_name": "web-7d9f",
+    "count": 12,
+    "first_seen": "2026-11-01T12:01:00Z",
+    "last_seen": "2026-11-01T12:20:00Z"
+  }
+]
+```
+
 ### Error Responses
 
 Kubernetes errors are handled in one place (`backend/app/core/errors.py`) and return the same responses on every endpoint:
@@ -170,7 +227,8 @@ Kubernetes errors are handled in one place (`backend/app/core/errors.py`) and re
 | Status | When |
 |---|---|
 | `422` | Invalid request parameters, such as an invalid namespace or Pod name |
-| `404` | The requested resource (for example a Pod or its namespace) does not exist |
+| `400` | Kubernetes rejected the request, e.g. no previous container to read logs from |
+| `404` | The requested resource (for example a Pod, its namespace or a container) does not exist |
 | `403` | The backend ServiceAccount is not allowed to read the resource |
 | `503` | The Kubernetes configuration is missing or the cluster is unreachable |
 | `500` | Any other Kubernetes API error |
@@ -191,6 +249,30 @@ Additional capabilities include:
 - Automated tests for API behavior and error handling.
 
 The RBAC configuration follows the principle of least privilege. Unauthorized access to Kubernetes Secrets is denied.
+
+### Required RBAC Permissions
+
+The backend runs as the `fastapi-sa` ServiceAccount, bound to the read-only `fastapi-cluster-reader` ClusterRole (`security/rbac/`). Each endpoint needs:
+
+| Endpoint | API group | Resource | Verbs |
+|---|---|---|---|
+| Pods, Pod Details | `""` (core) | `pods` | `get`, `list` |
+| Pod Logs | `""` (core) | `pods`, `pods/log` | `get` |
+| Nodes | `""` (core) | `nodes` | `list` |
+| Services | `""` (core) | `services` | `list` |
+| Namespaces | `""` (core) | `namespaces` | `list` |
+| Events | `""` (core) | `events` | `list` |
+| Deployments | `apps` | `deployments` | `list` |
+
+The backend never needs `create`, `update`, `patch` or `delete`, and never needs `secrets`, `pods/exec` or `pods/attach`.
+
+### Secrets Policy
+
+Kubernetes Secret values must never be exposed through API responses.
+
+- The backend has no endpoint for Secrets, and its ServiceAccount cannot read them.
+- Response schemas contain only status and metadata fields. Environment variables, volume contents and container commands are not returned.
+- Pod Logs return what the application wrote. Applications must not log secret values, and access to the logs endpoint should be limited to trusted users.
 
 ### Running the Backend
 
@@ -792,6 +874,8 @@ kubeops-platform/
 - [x] Centralized Kubernetes error handling.
 - [x] Kubernetes Namespaces API.
 - [x] Pod Details API with conditions and container states.
+- [x] Pod Logs API.
+- [x] Kubernetes Events API with namespace and resource filters.
 - [x] Kubernetes Python client integration.
 - [x] Local and in-cluster Kubernetes configuration.
 - [x] Backend automated tests.
