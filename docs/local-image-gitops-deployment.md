@@ -1,83 +1,110 @@
-# Local Image Deployment with Argo CD
+# Local Image Deployment with Kubernetes and Argo CD
 
 ## 1. Overview
 
-This document describes the local-image deployment workflow used to deploy the KubeOps FastAPI backend through Kubernetes and Argo CD.
+This document describes how the KubeOps backend was deployed to the local Kubernetes cluster using a locally built container image and Argo CD.
 
-The workflow uses a locally built container image imported into the Kubernetes containerd runtime. Argo CD then applies the deployment configuration stored in Git.
+The deployment workflow:
 
-This approach is intended for a local Kubernetes lab environment and does not require a public container registry.
-
-## 2. Deployment Workflow
-
-The deployment process consists of the following steps:
-
-1. Build the FastAPI backend image locally using Podman.
+1. Build the backend image locally using Podman.
 2. Export the image as a TAR archive.
-3. Import the image into the Kubernetes containerd runtime.
-4. Update the backend Deployment manifest with the new image tag.
-5. Configure `imagePullPolicy: Never` because the image is already available locally.
-6. Commit and push the manifest change through a feature branch.
-7. Merge the pull request into the `main` branch.
-8. Refresh and manually synchronize the `kubeops-app` application in Argo CD.
-9. Verify synchronization status, application health, and Kubernetes rollout.
-10. Test the deployed backend APIs.
+3. Import the image into containerd.
+4. Update the Kubernetes Deployment manifest in Git.
+5. Push the change through a feature branch and pull request.
+6. Merge the pull request into main.
+7. Refresh and manually synchronize the Argo CD application.
+8. Verify the deployment and test the backend APIs.
 
-## 3. Build and Import the Container Image
+This approach demonstrates GitOps-based deployment without requiring a public container registry.
 
-Build the backend image:
+## 2. Build the Backend Image
+
+From the repository root:
 
     podman build -t localhost/kubeops-backend:cd-test ./backend
 
-Export the image:
+Verify the image:
+
+    podman images | grep kubeops-backend
+
+## 3. Export the Image
 
     podman save -o /tmp/kubeops-backend-cd-test.tar localhost/kubeops-backend:cd-test
 
-Import the image into containerd:
+## 4. Import the Image into containerd
 
     sudo ctr -n k8s.io images import /tmp/kubeops-backend-cd-test.tar
 
-Verify that the image is available:
+Verify:
 
-    sudo ctr -n k8s.io images ls | grep kubeops-backend
+    sudo ctr -n k8s.io images list | grep kubeops-backend
 
-## 4. Kubernetes Deployment Configuration
+Expected image:
 
-The backend Deployment manifest is located at:
+    localhost/kubeops-backend:cd-test
 
-`deploy/kubernetes/fastapi-deployment.yaml`
+## 5. Update the Kubernetes Deployment Manifest
 
-The image configuration uses the locally imported image:
+Manifest location:
+
+    deploy/kubernetes/fastapi-deployment.yaml
+
+Container image configuration:
 
     image: localhost/kubeops-backend:cd-test
     imagePullPolicy: Never
 
-The image tag in the manifest must match the image imported into containerd.
+imagePullPolicy: Never tells Kubernetes not to pull the image from a registry. The image must already exist in the container runtime on the node where the Pod is scheduled.
 
-The `Never` pull policy tells Kubernetes to use the locally available image instead of attempting to download it from a registry.
+## 6. Commit and Push the Git Change
 
-## 5. GitOps Deployment with Argo CD
+Create a feature branch:
 
-After updating the Deployment manifest:
+    git switch main
+    git pull origin main
+    git switch -c feature/cd-local-image-deployment
 
-1. Create a feature branch.
-2. Commit and push the manifest change.
-3. Open a pull request.
-4. Merge the pull request into `main`.
-5. Refresh the Argo CD application.
-6. Manually synchronize `kubeops-app`.
+Review the changes:
 
-The Argo CD application uses:
+    git diff --check
+    git diff
 
-- **Application:** `kubeops-app`
-- **Repository:** `Zhenyaof/kubeops-platform`
-- **Branch:** `main`
-- **Manifest path:** `deploy/kubernetes`
-- **Destination namespace:** `default`
+Commit:
 
-Automatic synchronization and pruning remain disabled.
+    git add deploy/kubernetes/fastapi-deployment.yaml
+    git commit -m "feat(cd): deploy updated local backend image"
 
-## 6. Deployment Verification
+Push:
+
+    git push -u origin feature/cd-local-image-deployment
+
+Create a pull request on GitHub and merge it into main after review.
+
+## 7. Synchronize with Argo CD
+
+The Argo CD application is configured with:
+
+| Setting | Value |
+|---|---|
+| Application | kubeops-app |
+| Repository | https://github.com/Zhenyaof/kubeops-platform.git |
+| Revision | main |
+| Path | deploy/kubernetes |
+| Destination | https://kubernetes.default.svc |
+| Namespace | default |
+
+After merging the pull request:
+
+1. Open the Argo CD UI.
+2. Open the kubeops-app application.
+3. Refresh the application to retrieve the latest Git revision.
+4. Confirm that the application shows OutOfSync.
+5. Click Sync to apply the updated manifests.
+6. Wait for synchronization and health checks to complete.
+
+Automatic sync remains disabled. Pruning is also disabled to avoid automatically deleting resources that are no longer present in Git.
+
+## 8. Verify the Deployment
 
 Check the Argo CD application:
 
@@ -85,8 +112,8 @@ Check the Argo CD application:
 
 Expected status:
 
-- Sync Status: `Synced`
-- Health Status: `Healthy`
+    NAME          SYNC STATUS   HEALTH STATUS
+    kubeops-app   Synced        Healthy
 
 Check the backend rollout:
 
@@ -96,47 +123,79 @@ Check the backend Pods:
 
     kubectl get pods -n kubeops -l app.kubernetes.io/name=kubeops-backend
 
-The backend Pod should be in the `Running` state and show `1/1` Ready.
+The backend Pod should be Running and ready.
 
-## 7. API Smoke Tests
+## 9. Verify the Backend APIs
 
-The backend APIs are exposed through the Nginx LoadBalancer at `192.168.166.10`.
+The backend is accessible through the Nginx LoadBalancer at:
 
-Check backend health:
+    http://192.168.166.10
+
+### Health endpoint
 
     curl -i http://192.168.166.10/health
 
-Check the OpenAPI specification:
+### OpenAPI endpoints
 
-    curl -s http://192.168.166.10/openapi.json
+Check the API paths exposed by the deployed backend:
 
-Check Kubernetes events:
+    curl -s http://192.168.166.10/openapi.json | python3 -c "import json,sys; print('\n'.join(json.load(sys.stdin)['paths'].keys()))"
+
+The deployed API includes:
+
+- /health
+- /api/v1/cluster/pods
+- /api/v1/cluster/pods/{namespace}/{pod_name}
+- /api/v1/cluster/nodes
+- /api/v1/cluster/services
+- /api/v1/cluster/deployments
+- /api/v1/cluster/namespaces
+- /api/v1/cluster/pods/{namespace}/{pod_name}/logs
+- /api/v1/cluster/events
+
+### Kubernetes Events API
 
     curl -i http://192.168.166.10/api/v1/cluster/events
 
-Check Pod logs using the current backend Pod name:
+### Pod Logs API
 
-    curl -i http://192.168.166.10/api/v1/cluster/pods/kubeops/<pod-name>/logs
+Retrieve the current backend Pod name:
 
-Successful responses with HTTP `200 OK` confirm that the tested endpoints are accessible through the deployment.
+    POD_NAME=$(kubectl get pods -n kubeops -l app.kubernetes.io/name=kubeops-backend -o jsonpath='{.items[0].metadata.name}')
 
-## 8. Current Milestone and Limitations
+Request its logs:
 
-The local-image GitOps deployment milestone has been completed and verified.
+    curl -i "http://192.168.166.10/api/v1/cluster/pods/kubeops/${POD_NAME}/logs"
 
-The following capabilities were demonstrated:
+Successful responses with HTTP 200 OK confirm that the tested endpoints are accessible through the deployment.
 
-- Local backend image build using Podman.
-- Image export and import into containerd.
-- Git-based Kubernetes Deployment configuration.
-- Manual Argo CD synchronization.
-- Successful Kubernetes rollout.
-- Successful API smoke tests, including Events and Pod Logs.
+## 10. Current Limitations and Future Improvements
 
-Current limitations and future improvements:
+This deployment demonstrates a working local-image GitOps workflow, but it is not yet a fully automated CI/CD pipeline.
 
-- This workflow is designed for a local Kubernetes lab.
-- The image must be imported into every node that may run the backend Pod.
-- Image publishing and deployment are not yet fully automated through CI/CD.
-- Private GHCR image-pull authentication remains a separate future task.
-- Automated image updates and continuous deployment can be introduced in a later phase.
+Current limitations:
+
+- The image is built manually using Podman.
+- The image is transferred manually as a TAR archive.
+- The image must be imported into containerd before deployment.
+- The local image must be available on the Kubernetes node where the Pod runs.
+- Argo CD synchronization is performed manually.
+- Private GHCR image authentication has not yet been configured.
+
+Future improvements:
+
+1. Configure authenticated access to the private GitHub Container Registry (GHCR) package.
+2. Automate image publishing through GitHub Actions.
+3. Update Kubernetes manifests with published image tags.
+4. Improve the deployment pipeline and image version management.
+5. Consider enabling automated Argo CD synchronization after validating the workflow.
+
+## 11. Result
+
+The local-image GitOps deployment was successfully completed.
+
+The updated backend image was imported into containerd, the Kubernetes Deployment manifest was updated through Git, and Argo CD synchronized the merged configuration from the main branch.
+
+The application reached Synced and Healthy status, the backend rollout completed successfully, and the Events and Pod Logs APIs returned HTTP 200 OK.
+
+This milestone establishes the foundation for the next stage: automated image publishing and a more complete CI/CD workflow.
