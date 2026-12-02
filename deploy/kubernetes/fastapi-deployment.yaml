@@ -7,6 +7,13 @@ metadata:
     app.kubernetes.io/name: kubeops-backend
 spec:
   replicas: 1
+  revisionHistoryLimit: 5
+  minReadySeconds: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app.kubernetes.io/name: kubeops-backend
@@ -15,6 +22,7 @@ spec:
       labels:
         app.kubernetes.io/name: kubeops-backend
     spec:
+      terminationGracePeriodSeconds: 30
       serviceAccountName: fastapi-sa
       automountServiceAccountToken: true
       securityContext:
