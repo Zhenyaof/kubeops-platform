@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kubeops-app
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Zhenyaof/kubeops-platform.git
+    targetRevision: main
+    path: deploy/kubernetes
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: kubeops-backend
+      namespace: kubeops
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    syncOptions:
+      - Prune=false
+      - Delete=false
+      - RespectIgnoreDifferences=true
