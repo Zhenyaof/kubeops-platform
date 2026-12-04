@@ -141,6 +141,7 @@ spec:
         - --secure-port=10250
         - --kubelet-preferred-address-types=Hostname,InternalIP,ExternalIP
         - --kubelet-use-node-status-port
+        - --kubelet-certificate-authority=/etc/metrics-server/kubelet-ca/ca.crt
         - --metric-resolution=15s
         image: registry.k8s.io/metrics-server/metrics-server:v0.9.1
         imagePullPolicy: IfNotPresent
@@ -179,6 +180,9 @@ spec:
           seccompProfile:
             type: RuntimeDefault
         volumeMounts:
+        - mountPath: /etc/metrics-server/kubelet-ca
+          name: kubelet-ca
+          readOnly: true
         - mountPath: /tmp
           name: tmp-dir
       nodeSelector:
@@ -186,6 +190,9 @@ spec:
       priorityClassName: system-cluster-critical
       serviceAccountName: metrics-server
       volumes:
+      - configMap:
+          name: metrics-server-kubelet-ca
+        name: kubelet-ca
       - emptyDir: {}
         name: tmp-dir
 ---
