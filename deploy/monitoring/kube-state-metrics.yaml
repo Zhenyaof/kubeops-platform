@@ -14,6 +14,14 @@ rules:
       - pods
       - namespaces
     verbs: ["list", "watch"]
+  - apiGroups: ["apps"]
+    resources:
+      - deployments
+    verbs: ["list", "watch"]
+  - apiGroups: ["autoscaling"]
+    resources:
+      - horizontalpodautoscalers
+    verbs: ["list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -57,7 +65,7 @@ spec:
         - name: kube-state-metrics
           image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.15.0
           args:
-            - --resources=pods,namespaces
+            - --resources=pods,namespaces,deployments,horizontalpodautoscalers
           ports:
             - name: http-metrics
               containerPort: 8080
