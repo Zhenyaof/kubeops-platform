@@ -65,3 +65,60 @@ data:
             annotations:
               summary: Container restart detected
               description: "Container {{ $labels.container }} in pod {{ $labels.namespace }}/{{ $labels.pod }} has restarted within the last 10 minutes."
+  autoscaling-alerts.yml: |
+    groups:
+      - name: kubeops-autoscaling
+        rules:
+          - alert: KubeopsHPAAtMaxReplicas
+            expr: |
+              kube_horizontalpodautoscaler_status_current_replicas{namespace="kubeops",horizontalpodautoscaler="kubeops-backend"}
+              >=
+              kube_horizontalpodautoscaler_spec_max_replicas{namespace="kubeops",horizontalpodautoscaler="kubeops-backend"}
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: Backend HPA reached maximum replicas
+              description: "kubeops-backend has remained at its maximum replica count for 10 minutes."
+
+          - alert: KubeopsHPAUnableToScale
+            expr: |
+              kube_horizontalpodautoscaler_status_condition{namespace="kubeops",horizontalpodautoscaler="kubeops-backend",condition="AbleToScale",status="false"} == 1
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: Backend HPA cannot scale
+              description: "The kubeops-backend HPA has been unable to scale for 5 minutes."
+
+          - alert: KubeopsBackendNoAvailableReplicas
+            expr: |
+              kube_deployment_status_replicas_available{namespace="kubeops",deployment="kubeops-backend"} < 1
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: Backend has no available replicas
+              description: "The kubeops-backend Deployment has no available replicas."
+
+          - alert: KubeopsBackendReplicasUnavailable
+            expr: |
+              kube_deployment_spec_replicas{namespace="kubeops",deployment="kubeops-backend"}
+              >
+              kube_deployment_status_replicas_available{namespace="kubeops",deployment="kubeops-backend"}
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: Backend replicas unavailable
+              description: "The kubeops-backend Deployment has fewer available replicas than desired."
+
+          - alert: KubeopsHPAMetricsMissing
+            expr: |
+              absent(kube_horizontalpodautoscaler_status_current_replicas{namespace="kubeops",horizontalpodautoscaler="kubeops-backend"})
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: Backend HPA metrics missing
+              description: "Prometheus cannot find kubeops-backend HPA replica metrics."
