@@ -48,3 +48,4 @@ jobs:
           python -m py_compile scripts/validate_manifests.py
           python -m py_compile scripts/tests/test_validate_manifests.py
           python -m py_compile scripts/validate_autoscaling.py
+          python -m py_compile scripts/validate_gitops_state.py
