@@ -49,6 +49,9 @@ jobs:
       - name: Validate autoscaling configuration
         run: python scripts/validate_autoscaling.py
 
+      - name: Validate Prometheus rules with promtool
+        run: python scripts/validate_prometheus_rules.py --mode docker
+
       - name: Check Python syntax
         run: |
           python -m py_compile scripts/validate_manifests.py
@@ -56,4 +59,5 @@ jobs:
           python -m py_compile scripts/validate_autoscaling.py
           python -m py_compile scripts/validate_gitops_state.py
           python -m py_compile scripts/validate_monitoring_adoption.py
+          python -m py_compile scripts/validate_prometheus_rules.py
           python -m py_compile scripts/tests/test_monitoring_adoption.py
