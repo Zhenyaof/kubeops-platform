@@ -16,3 +16,4 @@ spec:
     syncOptions:
       - Prune=false
       - Delete=false
+      - FailOnSharedResource=true
