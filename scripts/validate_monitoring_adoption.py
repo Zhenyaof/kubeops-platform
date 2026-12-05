@@ -22,6 +22,17 @@ class ValidationError(Exception):
     pass
 
 
+class ResourceNotFound(ValidationError):
+    pass
+
+
+EXPECTED_CREATE_RESOURCES = {
+    ("ConfigMap", "monitoring", "blackbox-exporter-config"),
+    ("Deployment", "monitoring", "blackbox-exporter"),
+    ("Service", "monitoring", "blackbox-exporter"),
+}
+
+
 def get_live_resource(kind, name, namespace):
     command = ["kubectl", "get", kind, name]
 
@@ -38,7 +49,10 @@ def get_live_resource(kind, name, namespace):
     )
 
     if result.returncode:
-        raise ValidationError(result.stderr.strip())
+        error = result.stderr.strip()
+        if "not found" in error.lower() or "notfound" in error.lower():
+            raise ResourceNotFound(error)
+        raise ValidationError(error)
 
     return json.loads(result.stdout)
 
@@ -246,6 +260,17 @@ def main():
             detail += "; no conflicting Argo CD owner"
             print(f"PASS: {location} | {detail}")
 
+        except ResourceNotFound as exc:
+            identity = (kind, namespace, name)
+            if identity in EXPECTED_CREATE_RESOURCES:
+                print(
+                    f"PLAN: {location} | new resource; "
+                    "Argo CD will create it"
+                )
+            else:
+                failures.append(location)
+                print(f"FAIL: {location} | {exc}")
+
         except (ValidationError, json.JSONDecodeError) as exc:
             failures.append(location)
             print(f"FAIL: {location} | {exc}")
@@ -254,9 +279,15 @@ def main():
         print(f"\nPreflight failed: {len(failures)} resource(s)")
         return 1
 
+    planned = sum(
+        1 for resource in resources
+        if (resource[1], resource[3], resource[2])
+        in EXPECTED_CREATE_RESOURCES
+    )
+
     print(
-        f"\nAll {len(resources)} monitoring resources exist "
-        "and passed readiness checks."
+        f"\nPreflight passed: {len(resources) - planned} existing "
+        f"resources checked; {planned} new resources planned for creation."
     )
     print("No Kubernetes resources were modified.")
     return 0

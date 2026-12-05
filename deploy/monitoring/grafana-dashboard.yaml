@@ -417,7 +417,7 @@ data:
           },
           "targets": [
             {
-              "expr": "kubeops:api_errors:ratio_rate5m / 0.005",
+              "expr": "(1 - avg_over_time(kubeops:api_probe_success:sample[5m])) / 0.005",
               "legendFormat": "Availability Error Budget Burn Rate",
               "refId": "A",
               "instant": false
