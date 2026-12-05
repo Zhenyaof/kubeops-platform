@@ -4,6 +4,148 @@ metadata:
   name: prometheus-alert-rules
   namespace: monitoring
 data:
+  slo-alerts.yml: |
+    groups:
+      - name: kubeops-api-sli
+        interval: 30s
+        rules:
+          - record: kubeops:api_requests:rate5m
+            expr: |
+              sum(rate(http_requests_total{namespace="kubeops",app="kubeops-backend",handler!="/health",handler!="/metrics"}[5m]))
+
+          - record: kubeops:api_errors:ratio_rate5m
+            expr: |
+              sum(rate(http_requests_total{namespace="kubeops",app="kubeops-backend",status="5xx",handler!="/health",handler!="/metrics"}[5m]))
+              /
+              sum(rate(http_requests_total{namespace="kubeops",app="kubeops-backend",handler!="/health",handler!="/metrics"}[5m]))
+
+          - record: kubeops:api_availability:ratio_7d
+            expr: |
+              1 -
+              (
+                sum(increase(http_requests_total{namespace="kubeops",app="kubeops-backend",status="5xx",handler!="/health",handler!="/metrics"}[7d]))
+                /
+                sum(increase(http_requests_total{namespace="kubeops",app="kubeops-backend",handler!="/health",handler!="/metrics"}[7d]))
+              )
+
+          - record: kubeops:api_latency_compliance:ratio_7d
+            expr: |
+              sum(increase(http_request_duration_seconds_bucket{namespace="kubeops",app="kubeops-backend",le="0.5",handler!="/health",handler!="/metrics"}[7d]))
+              /
+              sum(increase(http_request_duration_seconds_count{namespace="kubeops",app="kubeops-backend",handler!="/health",handler!="/metrics"}[7d]))
+
+          - record: kubeops:api_availability_error_budget:remaining_ratio_7d
+            expr: |
+              1 - ((1 - kubeops:api_availability:ratio_7d) / 0.005)
+
+          - record: kubeops:api_latency_error_budget:remaining_ratio_7d
+            expr: |
+              1 - ((1 - kubeops:api_latency_compliance:ratio_7d) / 0.05)
+
+      - name: kubeops-api-slo
+        rules:
+          - alert: KubeopsAPIAvailabilitySLOBreach
+            expr: kubeops:api_availability:ratio_7d < 0.995
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: KubeOps API availability SLO breached
+              description: "Seven-day API availability is below the 99.5% objective."
+
+          - alert: KubeopsAPILatencySLOBreach
+            expr: kubeops:api_latency_compliance:ratio_7d < 0.95
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: KubeOps API latency SLO breached
+              description: "Fewer than 95% of API requests completed within 500ms over seven days."
+
+          - alert: KubeopsAPIAvailabilityFastBurn
+            expr: |
+              (
+                sum(rate(http_requests_total{namespace="kubeops",app="kubeops-backend",status="5xx",handler!="/health",handler!="/metrics"}[5m]))
+                /
+                sum(rate(http_requests_total{namespace="kubeops",app="kubeops-backend",handler!="/health",handler!="/metrics"}[5m]))
+              ) > 0.03
+              and
+              (
+                sum(rate(http_requests_total{namespace="kubeops",app="kubeops-backend",status="5xx",handler!="/health",handler!="/metrics"}[1h]))
+                /
+                sum(rate(http_requests_total{namespace="kubeops",app="kubeops-backend",handler!="/health",handler!="/metrics"}[1h]))
+              ) > 0.03
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: KubeOps API availability error budget burning rapidly
+              description: "The API is consuming its seven-day availability error budget at a high rate."
+
+          - alert: KubeopsAPIAvailabilitySlowBurn
+            expr: |
+              (
+                sum(rate(http_requests_total{namespace="kubeops",app="kubeops-backend",status="5xx",handler!="/health",handler!="/metrics"}[30m]))
+                /
+                sum(rate(http_requests_total{namespace="kubeops",app="kubeops-backend",handler!="/health",handler!="/metrics"}[30m]))
+              ) > 0.015
+              and
+              (
+                sum(rate(http_requests_total{namespace="kubeops",app="kubeops-backend",status="5xx",handler!="/health",handler!="/metrics"}[6h]))
+                /
+                sum(rate(http_requests_total{namespace="kubeops",app="kubeops-backend",handler!="/health",handler!="/metrics"}[6h]))
+              ) > 0.015
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: KubeOps API availability error budget slow burn
+              description: "The API is consuming its availability error budget faster than the planned rate."
+
+          - alert: KubeopsAPILatencyFastBurn
+            expr: |
+              (
+                1 -
+                sum(rate(http_request_duration_seconds_bucket{namespace="kubeops",app="kubeops-backend",le="0.5",handler!="/health",handler!="/metrics"}[5m]))
+                /
+                sum(rate(http_request_duration_seconds_count{namespace="kubeops",app="kubeops-backend",handler!="/health",handler!="/metrics"}[5m]))
+              ) > 0.30
+              and
+              (
+                1 -
+                sum(rate(http_request_duration_seconds_bucket{namespace="kubeops",app="kubeops-backend",le="0.5",handler!="/health",handler!="/metrics"}[1h]))
+                /
+                sum(rate(http_request_duration_seconds_count{namespace="kubeops",app="kubeops-backend",handler!="/health",handler!="/metrics"}[1h]))
+              ) > 0.30
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: KubeOps API latency error budget burning rapidly
+              description: "More than 30% of API requests are exceeding the 500ms latency objective."
+
+          - alert: KubeopsAPILatencySlowBurn
+            expr: |
+              (
+                1 -
+                sum(rate(http_request_duration_seconds_bucket{namespace="kubeops",app="kubeops-backend",le="0.5",handler!="/health",handler!="/metrics"}[30m]))
+                /
+                sum(rate(http_request_duration_seconds_count{namespace="kubeops",app="kubeops-backend",handler!="/health",handler!="/metrics"}[30m]))
+              ) > 0.15
+              and
+              (
+                1 -
+                sum(rate(http_request_duration_seconds_bucket{namespace="kubeops",app="kubeops-backend",le="0.5",handler!="/health",handler!="/metrics"}[6h]))
+                /
+                sum(rate(http_request_duration_seconds_count{namespace="kubeops",app="kubeops-backend",handler!="/health",handler!="/metrics"}[6h]))
+              ) > 0.15
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: KubeOps API latency error budget slow burn
+              description: "The API is consuming its latency error budget faster than the planned rate."
+
   node-alerts.yml: |
     groups:
       - name: node-health
