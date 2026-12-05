@@ -88,6 +88,88 @@ def validate_readiness(resource):
     return "exists"
 
 
+
+def get_tracking_configuration():
+    config = get_live_resource("configmap", "argocd-cm", "argocd")
+    data = config.get("data", {})
+
+    method = data.get(
+        "application.resourceTrackingMethod", "annotation"
+    ).strip() or "annotation"
+
+    label_key = data.get(
+        "application.instanceLabelKey",
+        "app.kubernetes.io/instance",
+    )
+
+    if method not in {"annotation", "label", "annotation+label"}:
+        raise ValidationError(
+            f"Unsupported Argo CD resource tracking method: {method}"
+        )
+
+    return method, label_key
+
+
+def validate_tracking_ownership(resource, method, label_key):
+    annotations = resource.get("metadata", {}).get("annotations", {})
+    labels = resource.get("metadata", {}).get("labels", {})
+
+    if method in {"annotation", "annotation+label"}:
+        tracking = annotations.get("argocd.argoproj.io/tracking-id")
+
+        if tracking:
+            owner = tracking.split(":", 1)[0]
+            if owner != "monitoring-app":
+                raise ValidationError(
+                    f"Resource is tracked by Argo CD Application: {owner}"
+                )
+
+    if method in {"label", "annotation+label"}:
+        owner = labels.get(label_key)
+
+        if owner and owner != "monitoring-app":
+            raise ValidationError(
+                f"Resource has conflicting Argo CD instance label: {owner}"
+            )
+
+
+def validate_pvc_spec(expected, actual):
+    expected_spec = expected.get("spec", {})
+    actual_spec = actual.get("spec", {})
+
+    expected_class = expected_spec.get("storageClassName")
+    actual_class = actual_spec.get("storageClassName")
+
+    if expected_class != actual_class:
+        raise ValidationError(
+            f"Storage class mismatch: Git={expected_class}, live={actual_class}"
+        )
+
+    expected_modes = set(expected_spec.get("accessModes", []))
+    actual_modes = set(actual_spec.get("accessModes", []))
+
+    if expected_modes != actual_modes:
+        raise ValidationError(
+            f"Access mode mismatch: Git={expected_modes}, live={actual_modes}"
+        )
+
+    expected_size = (
+        expected_spec.get("resources", {})
+        .get("requests", {})
+        .get("storage")
+    )
+    actual_size = (
+        actual_spec.get("resources", {})
+        .get("requests", {})
+        .get("storage")
+    )
+
+    if expected_size != actual_size:
+        raise ValidationError(
+            f"Storage capacity mismatch: Git={expected_size}, live={actual_size}"
+        )
+
+
 def main():
     if not MANIFEST_DIR.is_dir():
         raise ValidationError(f"Manifest directory not found: {MANIFEST_DIR}")
@@ -129,13 +211,22 @@ def main():
                 )
 
             seen.add(identity)
-            resources.append((path.name, kind, name, namespace))
+            resources.append((path.name, kind, name, namespace, document))
+
+    tracking_method, label_key = get_tracking_configuration()
+
+    pvc_count = sum(
+        1 for _, kind, _, _, _ in resources
+        if kind == "PersistentVolumeClaim"
+    )
 
     print(f"Monitoring manifest resources found: {len(resources)}")
+    print(f"PVC specifications to verify: {pvc_count}")
+    print(f"Argo CD tracking method: {tracking_method}")
 
     failures = []
 
-    for filename, kind, name, namespace in resources:
+    for filename, kind, name, namespace, document in resources:
         location = f"{kind}/{name}"
         if namespace:
             location += f" ({namespace})"
@@ -143,6 +234,16 @@ def main():
         try:
             live = get_live_resource(kind, name, namespace)
             detail = validate_readiness(live)
+
+            validate_tracking_ownership(
+                live, tracking_method, label_key
+            )
+
+            if kind == "PersistentVolumeClaim":
+                validate_pvc_spec(document, live)
+                detail += "; Git PVC spec matches"
+
+            detail += "; no conflicting Argo CD owner"
             print(f"PASS: {location} | {detail}")
 
         except (ValidationError, json.JSONDecodeError) as exc:
