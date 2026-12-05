@@ -21,6 +21,10 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: kubeops-backend
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "8000"
     spec:
       terminationGracePeriodSeconds: 30
       serviceAccountName: fastapi-sa

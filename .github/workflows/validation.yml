@@ -43,8 +43,14 @@ jobs:
       - name: Run HPA test harness unit tests
         run: python -m unittest discover -s scripts/tests -p 'test_hpa_autoscaling.py' -v
 
+      - name: Run monitoring adoption unit tests
+        run: python -m unittest discover -s scripts/tests -p 'test_monitoring_adoption.py' -v
+
       - name: Validate autoscaling configuration
         run: python scripts/validate_autoscaling.py
+
+      - name: Validate Prometheus rules with promtool
+        run: python scripts/validate_prometheus_rules.py --mode docker
 
       - name: Check Python syntax
         run: |
@@ -52,3 +58,6 @@ jobs:
           python -m py_compile scripts/tests/test_validate_manifests.py
           python -m py_compile scripts/validate_autoscaling.py
           python -m py_compile scripts/validate_gitops_state.py
+          python -m py_compile scripts/validate_monitoring_adoption.py
+          python -m py_compile scripts/validate_prometheus_rules.py
+          python -m py_compile scripts/tests/test_monitoring_adoption.py

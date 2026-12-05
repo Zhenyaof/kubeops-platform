@@ -1,5 +1,6 @@
 
 from fastapi import FastAPI
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.routes.services import router as services_router
 from app.api.routes.pods import router as pods_router
@@ -34,3 +35,16 @@ app.include_router(deployments_router)
 app.include_router(namespaces_router)
 app.include_router(pod_logs_router)
 app.include_router(events_router)
+
+
+# Prometheus HTTP request metrics.
+instrumentator = Instrumentator(
+    should_group_status_codes=True,
+    excluded_handlers=["/metrics"],
+)
+
+instrumentator.instrument(app).expose(
+    app,
+    endpoint="/metrics",
+    include_in_schema=False,
+)
