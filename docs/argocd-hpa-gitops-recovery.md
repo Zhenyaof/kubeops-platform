@@ -23,3 +23,26 @@ Keep the kubeops-app Application configuration reproducible.
 - Do not manually scale kubeops-backend while HPA manages replicas.
 - Do not modify redis-lab.
 - This Application manifest is stored outside the current Argo CD source path and must be applied separately.
+
+## Verified HPA Tracking Recovery
+
+During lab validation, the HPA was the only resource reporting
+OutOfSync while the application remained Healthy.
+
+The live HPA specification matched the Git manifest, but its
+Argo CD tracking annotation was missing.
+
+Recovery procedure:
+
+1. Open the kubeops-app Application in the Argo CD dashboard.
+2. Locate HorizontalPodAutoscaler/kubeops-backend.
+3. Inspect the resource diff.
+4. Synchronize the HPA resource individually.
+5. Verify that Argo CD tracking metadata is restored.
+6. Confirm that the Application and HPA report Synced.
+
+After recovery, all 15 managed resources reported Synced and
+the Application reported Healthy.
+
+Avoid routine kubectl apply operations on Argo CD-managed
+resources when dashboard reconciliation is appropriate.
