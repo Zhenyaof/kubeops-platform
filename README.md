@@ -1,68 +1,80 @@
 # KubeOps Platform
 
-A Kubernetes cluster management and observability platform built with **FastAPI, Kubernetes, Prometheus, Grafana, and Loki**.
+A Kubernetes cluster management, observability, and automation platform built with **FastAPI, Kubernetes, Prometheus, Grafana, Loki, and Argo CD**.
 
-KubeOps provides Kubernetes resource visibility, infrastructure monitoring, centralized logging, operational diagnostics, and automated workload scaling through an integrated cloud-native platform.
+KubeOps provides Kubernetes resource visibility, infrastructure monitoring, centralized logging, operational diagnostics, automated workload scaling, and GitOps-based deployment management.
 
 ## Architecture
 
 ```text
-                         Kubernetes Cluster
-                                |
-              +-----------------+-----------------+
-              |                                   |
-        FastAPI Backend                     Monitoring Stack
-              |                                   |
-       Kubernetes API                       Prometheus
-              |                          /       |       \
-       Pods, Nodes, Services          Grafana  Alertmanager  KSM
-       Deployments, Namespaces                    |
-       Events and Pod Logs                  HPA Alerts
-                                                  |
-       Metrics Server                    Node Exporter
-              |                                   |
-       Kubernetes Metrics                  Alloy -> Loki
-              |                                   |
-              +------------- Grafana -------------+
+                       Kubernetes Cluster
+                              |
+              +---------------+----------------+
+              |                                |
+        FastAPI Backend                  Monitoring Stack
+              |                                |
+       Kubernetes API                    Prometheus
+              |                         /      |       \
+       Pods, Nodes, Services          Grafana Alertmanager KSM
+       Deployments, Namespaces                  |
+       Events and Pod Logs                HPA Alerts
+              |
+        Metrics Server                    Node Exporter
+              |                                |
+       Kubernetes Metrics              Alloy --> Loki
+              |                                |
+              +------------ Grafana -----------+
+                              |
+                         Argo CD
+                              |
+                       GitHub Repository
 ```
 
 ## Key Features
 
 ### Kubernetes Management
+
 - FastAPI backend integrated with the Kubernetes Python client.
 - Kubernetes resource visibility through REST APIs.
 - Pod details and container log retrieval.
 - Kubernetes Events and workload information.
 - Dedicated ServiceAccount and RBAC permissions.
+- Read-only Kubernetes operational endpoints.
 
 ### Monitoring and Observability
+
 - Prometheus metrics collection.
 - Node Exporter and kube-state-metrics.
 - Grafana dashboards and visualization.
-- Alertmanager integration and Prometheus alert rules.
+- Alertmanager integration.
+- Prometheus infrastructure and autoscaling alert rules.
 - Centralized container logging with Grafana Alloy and Loki.
-- Persistent storage for monitoring and logging components.
+- Persistent monitoring and logging storage.
 
 ### Resource Management and Autoscaling
+
 - Kubernetes Metrics Server integration.
-- Verified kubelet TLS communication using a Kubernetes-issued serving certificate.
+- Kubelet TLS certificate validation.
 - Horizontal Pod Autoscaler (HPA) for the FastAPI backend.
-- CPU-based scaling with a 70% utilization target.
+- CPU-based autoscaling with a 70% utilization target.
 - Controlled scale-up and scale-down policies.
 - Prometheus alerts for autoscaling conditions.
 - Dedicated Grafana backend autoscaling dashboard.
+- Automated HPA integration testing.
 
 ### Automation and Delivery
+
 - Automated backend tests with pytest.
 - Kubernetes manifest validation.
 - Autoscaling configuration validation.
+- GitOps runtime state validation.
 - GitHub Actions CI workflows.
 - Container image publishing to GitHub Container Registry (GHCR).
 - Argo CD-based GitOps deployment.
 
 ## Technology Stack
 
-| Area | Technologies |
+| Category | Technologies |
 |---|---|
 | Backend | Python, FastAPI |
 | Orchestration | Kubernetes |
@@ -83,9 +95,11 @@ KubeOps provides Kubernetes resource visibility, infrastructure monitoring, cent
 
 The FastAPI backend exposes read-only Kubernetes operations.
 
-Base URL (local development):
+Local development URL:
 
-`http://127.0.0.1:8000`
+```text
+http://127.0.0.1:8000
+```
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -93,16 +107,15 @@ Base URL (local development):
 | GET | `/api/v1/cluster/pods` | List Pods |
 | GET | `/api/v1/cluster/nodes` | List Nodes |
 | GET | `/api/v1/cluster/services` | List Services |
-| GET | `/api/v1/cluster/deployments` | List Deployments |
-| GET | `/api/v1/cluster/namespaces` | List Namespaces |
-| GET | `/api/v1/cluster/pods/{namespace}/{pod_name}` | Pod details |
-| GET | `/api/v1/cluster/pods/{namespace}/{pod_name}/logs` | Container logs |
-| GET | `/api/v1/cluster/events` | Kubernetes Events |
 | GET | `/docs` | Swagger API documentation |
+
+The backend also provides Kubernetes workload information, Events, and Pod log retrieval.
 
 ## Kubernetes Autoscaling
 
-The backend is configured with a Kubernetes Horizontal Pod Autoscaler using `autoscaling/v2`.
+The FastAPI backend is configured with a Kubernetes Horizontal Pod Autoscaler using `autoscaling/v2`.
+
+### HPA Configuration
 
 | Parameter | Configuration |
 |---|---|
@@ -117,11 +130,11 @@ The backend is configured with a Kubernetes Horizontal Pod Autoscaler using `aut
 | Scale-down stabilization | 300 seconds |
 | Scale-down policy | 1 Pod per 60 seconds |
 
-The autoscaling configuration is designed to provide controlled scaling while reducing unnecessary scale-down events.
+The configuration provides controlled workload scaling while reducing unnecessary scale-down events.
 
 ### Autoscaling Observability
 
-The monitoring stack includes additional Kubernetes state metrics and Prometheus alert rules for:
+Prometheus and kube-state-metrics provide monitoring for:
 
 - HPA reaching maximum replicas.
 - HPA being unable to scale.
@@ -129,7 +142,7 @@ The monitoring stack includes additional Kubernetes state metrics and Prometheus
 - Backend replicas becoming unavailable.
 - HPA metrics becoming unavailable.
 
-A dedicated Grafana dashboard, **KubeOps - Backend Autoscaling**, provides five panels:
+A dedicated Grafana dashboard, **KubeOps - Backend Autoscaling**, contains five panels:
 
 1. CPU utilization versus target.
 2. Backend replica counts.
@@ -142,11 +155,12 @@ A dedicated Grafana dashboard, **KubeOps - Backend Autoscaling**, provides five 
 Metrics Server provides resource utilization metrics required by Kubernetes autoscaling.
 
 The deployment includes:
+
 - Metrics Server v0.9.1.
 - Kubernetes Metrics API integration.
 - Kubelet serving certificate validation.
-- A Kubernetes-issued kubelet serving certificate with hostname and IP SANs.
-- A trusted Kubernetes CA mounted into Metrics Server.
+- Kubernetes-issued kubelet serving certificate.
+- Trusted Kubernetes CA mounted into Metrics Server.
 
 Validation commands:
 
@@ -182,47 +196,46 @@ The platform incorporates Kubernetes and container security practices:
 - Least-privilege RBAC permissions.
 - No Secrets or Pod execution access for the backend.
 - Non-root container execution.
-- Container resource requests and limits.
-- Kubernetes health probes.
 - Read-only root filesystem and dropped Linux capabilities where configured.
+- CPU and memory requests and limits.
+- Kubernetes health probes.
 - Read-only kubeconfig mounting for local container-based development.
 
 ## CI/CD and GitOps
 
 ### GitHub Actions
 
-Three workflows automate project validation and delivery:
+Three workflows automate project validation and delivery.
 
 | Workflow | Responsibility |
 |---|---|
 | `backend-ci.yml` | Backend tests and Docker image build |
-| `validation.yml` | Kubernetes manifest and autoscaling configuration validation |
+| `validation.yml` | Kubernetes manifest, autoscaling, and GitOps validator checks |
 | `publish-image.yml` | Publish backend container images to GHCR |
 
-The backend CI workflow installs the Python dependencies, runs pytest, and builds the backend container image.
+The validation workflow performs:
 
-The validation workflow checks Kubernetes manifests and additional autoscaling and observability configuration.
+- Kubernetes manifest validation.
+- Manifest validator unit tests.
+- HPA test harness unit tests.
+- Autoscaling configuration validation.
+- Python syntax checks.
 
-The autoscaling validation script performs six checks:
-
-1. HPA configuration and scaling behavior.
-2. kube-state-metrics collectors and RBAC.
-3. Prometheus alert rule configuration.
-4. Grafana dashboard JSON.
-5. Argo CD replica protection configuration.
-6. Autoscaling test script syntax.
+The backend CI workflow installs dependencies, runs pytest, builds the backend image, and verifies the image.
 
 ### GitHub Container Registry
 
 The backend publishing workflow publishes images to:
 
-`ghcr.io/zhenyaof/kubeops-backend`
+```text
+ghcr.io/zhenyaof/kubeops-backend
+```
 
 The workflow supports commit-SHA and `latest` image tags.
 
 ### Argo CD
 
-Argo CD manages the Kubernetes manifests through GitOps.
+Argo CD manages Kubernetes manifests through GitOps.
 
 Current Application configuration:
 
@@ -235,22 +248,209 @@ Current Application configuration:
 
 The Application includes replica-difference protection for the backend Deployment so that HPA-managed replica counts are not unintentionally overwritten during synchronization.
 
-The current Application source path is `deploy/kubernetes`. Monitoring manifests are maintained separately under `deploy/monitoring`.
+Monitoring manifests are maintained separately under `deploy/monitoring`.
 
-See [Argo CD HPA GitOps Recovery](docs/argocd-hpa-gitops-recovery.md) for recovery configuration.
+The Argo CD Application configuration is maintained at:
 
-See [Local Image GitOps Deployment](docs/local-image-gitops-deployment.md) for the local image deployment procedure.
+```text
+infrastructure/argocd/kubeops-app.yaml
+```
+
+This configuration is outside the Application's current source path and must be managed separately.
+
+## Verified GitOps Runtime Validation
+
+KubeOps includes a read-only runtime validation script:
+
+```bash
+python3 scripts/validate_gitops_state.py
+```
+
+The script verifies:
+
+1. Argo CD Application synchronization status.
+2. Argo CD Application health.
+3. Expected repository, branch, and manifest path.
+4. Presence of managed Argo CD resources.
+5. Synchronization of all managed resources.
+6. HPA Argo CD tracking annotation.
+7. Live HPA specification against the Git manifest.
+8. HPA scaling conditions and available metrics.
+9. HPA current and desired replica boundaries.
+10. Backend Deployment readiness.
+
+The runtime validator does not modify Kubernetes resources.
+
+### Verified Runtime Result
+
+All 10 GitOps runtime checks passed in the local Kubernetes lab.
+
+The Argo CD HPA tracking issue was also resolved through the Argo CD dashboard by synchronizing the affected HPA resource individually.
+
+After recovery:
+
+- Argo CD Application status: `Synced`
+- Argo CD Application health: `Healthy`
+- HPA resource status: `Synced`
+- All 15 managed resources: `Synced`
+- HPA tracking annotation: restored
+
+## HPA Integration Testing
+
+KubeOps includes an automated integration test for verifying actual Kubernetes workload scaling.
+
+### Test Script
+
+```text
+scripts/test_hpa_autoscaling.sh
+```
+
+The script supports two execution modes.
+
+### Dry Run
+
+```bash
+./scripts/test_hpa_autoscaling.sh --dry-run
+```
+
+The dry run verifies:
+
+- HPA configuration.
+- CPU utilization target.
+- Kubernetes Pod metrics availability.
+- Backend Pod readiness.
+- Backend health endpoint.
+
+No CPU load is generated and no scaling test is started.
+
+### Live Integration Test
+
+```bash
+./scripts/test_hpa_autoscaling.sh --run
+```
+
+The live test:
+
+1. Verifies HPA configuration and backend health.
+2. Generates bounded CPU load inside a backend container.
+3. Waits for HPA scale-up.
+4. Verifies that the requested replicas become Ready.
+5. Stops CPU load after the configured duration.
+6. Checks backend health.
+7. Waits for automatic scale-down.
+8. Verifies final backend health.
+
+### Default Test Parameters
+
+| Parameter | Default |
+|---|---:|
+| CPU load duration | 180 seconds |
+| Scale-up timeout | 240 seconds |
+| Scale-down timeout | 900 seconds |
+| Poll interval | 10 seconds |
+
+The script supports configurable namespaces, Deployment names, HPA names, Pod selectors, container names, CPU targets, and timeout values.
+
+It also includes process cleanup and interruption handling.
+
+### Verified Live HPA Test
+
+The live integration test was successfully executed against the local Kubernetes cluster.
+
+<pre>
+1 replica
+   |
+   v
+2 replicas
+   |
+   v
+3 replicas
+   |
+   v
+2 replicas
+   |
+   v
+1 replica
+</pre>
+
+**Verified scaling progression: `1 → 2 → 3 → 2 → 1`**
+
+Observed results:
+
+- HPA detected CPU pressure.
+- Scale-up reached three replicas.
+- All three replicas became Ready.
+- Bounded CPU load completed.
+- HPA automatically scaled down to one replica.
+- Final backend health checks passed.
+
+Final test output:
+
+```text
+PASS: HPA scale-up, scale-down and backend health verified.
+```
+
+This validates actual Kubernetes autoscaling behavior rather than only static manifest configuration.
+
+## Automated HPA Test Harness
+
+The project includes a dedicated Python unittest suite:
+
+```text
+scripts/tests/test_hpa_autoscaling.py
+```
+
+The tests use a simulated `kubectl` executable to validate the HPA test script without generating real CPU load or modifying the Kubernetes cluster.
+
+Run the suite:
+
+```bash
+python3 -m unittest discover \
+  -s scripts/tests \
+  -p 'test_hpa_autoscaling.py' -v
+```
+
+The seven test cases cover:
+
+1. Successful dry-run.
+2. Invalid command arguments.
+3. Incorrect CPU target.
+4. Unavailable Pod metrics.
+5. Unready backend Pod.
+6. Backend health failure.
+7. Missing kubectl executable.
+
+**Verified result: 7/7 tests passed.**
+
+Manifest validator tests:
+
+```bash
+python3 -m unittest discover \
+  -s scripts/tests \
+  -p 'test_validate_manifests.py' -v
+```
+
+**Verified result: 4/4 tests passed.**
+
+GitHub Actions executes these test suites independently for clearer CI reporting.
+
+Note: Live HPA testing and GitOps runtime validation require access to the local Kubernetes lab cluster and are not executed on standard GitHub-hosted runners.
 
 ## Testing and Validation
 
 ### Backend Tests
 
-Install dependencies and run the backend test suite:
+Install dependencies:
 
 ```bash
 cd backend
 pip install -r requirements.txt
-pytest tests/ -v
+```
+
+Run backend tests:
+
+```bash
+python -m pytest tests/ -v
 ```
 
 ### Kubernetes Manifest Validation
@@ -258,32 +458,44 @@ pytest tests/ -v
 From the repository root:
 
 ```bash
-python scripts/validate_manifests.py
+python3 scripts/validate_manifests.py
 ```
 
 ### Autoscaling Configuration Validation
 
 ```bash
-python scripts/validate_autoscaling.py
+python3 scripts/validate_autoscaling.py
+```
+
+### GitOps Runtime Validation
+
+```bash
+python3 scripts/validate_gitops_state.py
+```
+
+### HPA Test Harness Unit Tests
+
+```bash
+python3 -m unittest discover \
+  -s scripts/tests \
+  -p 'test_hpa_autoscaling.py' -v
 ```
 
 ### HPA Integration Test
 
-The HPA test script supports a safe dry-run mode and an explicit live test mode.
-
-Check the script without generating load:
+Preflight:
 
 ```bash
 ./scripts/test_hpa_autoscaling.sh --dry-run
 ```
 
-Run the live autoscaling integration test:
+Live test:
 
 ```bash
 ./scripts/test_hpa_autoscaling.sh --run
 ```
 
-The live test generates controlled CPU load, checks scale-up behavior, verifies backend health, and checks scale-down behavior. Run it only in an environment where temporary CPU load is acceptable.
+The live test generates temporary CPU load. Execute it only in an environment where this load is acceptable.
 
 ## Project Structure
 
@@ -294,6 +506,7 @@ kubeops-platform/
 │   │   ├── api/
 │   │   └── core/
 │   ├── tests/
+│   ├── Dockerfile
 │   └── requirements.txt
 ├── deploy/
 │   ├── kubernetes/
@@ -301,7 +514,9 @@ kubeops-platform/
 │   │   ├── fastapi-service.yaml
 │   │   ├── kubeops-backend-hpa.yaml
 │   │   ├── metrics-server.yaml
-│   │   └── metrics-server-kubelet-ca.yaml
+│   │   ├── metrics-server-kubelet-ca.yaml
+│   │   ├── nginx-configmap.yaml
+│   │   └── nginx-deployment.yaml
 │   └── monitoring/
 │       ├── prometheus.yaml
 │       ├── prometheus-alert-rules.yaml
@@ -324,8 +539,11 @@ kubeops-platform/
 ├── scripts/
 │   ├── test_hpa_autoscaling.sh
 │   ├── validate_autoscaling.py
+│   ├── validate_gitops_state.py
 │   ├── validate_manifests.py
 │   └── tests/
+│       ├── test_validate_manifests.py
+│       └── test_hpa_autoscaling.py
 └── .github/
     └── workflows/
         ├── backend-ci.yml
@@ -345,21 +563,23 @@ uvicorn app.main:app --reload
 
 Open the API documentation:
 
-`http://127.0.0.1:8000/docs`
+```text
+http://127.0.0.1:8000/docs
+```
 
 Run backend tests:
 
 ```bash
-pytest tests/ -v
+python -m pytest tests/ -v
 ```
 
 ## Project Status
 
-KubeOps has progressed through the following development milestones:
+Completed development milestones:
 
 - [x] FastAPI Kubernetes management backend.
 - [x] Kubernetes RBAC and ServiceAccount integration.
-- [x] Pod, Node, Service, Deployment and Namespace APIs.
+- [x] Pod, Node, Service, Deployment, and Namespace APIs.
 - [x] Kubernetes Events and Pod Logs APIs.
 - [x] Prometheus and Alertmanager integration.
 - [x] Grafana dashboards.
@@ -370,8 +590,14 @@ KubeOps has progressed through the following development milestones:
 - [x] Metrics Server and Kubernetes resource metrics.
 - [x] HPA-based backend autoscaling.
 - [x] Autoscaling Prometheus alerts and Grafana dashboard.
-- [x] Automated autoscaling test and CI validation.
+- [x] Automated autoscaling configuration validation.
+- [x] Argo CD HPA tracking recovery.
+- [x] GitOps runtime state validator.
+- [x] Improved HPA integration test harness.
+- [x] Automated HPA test harness unit tests.
+- [x] GitHub Actions integration for HPA testing.
+- [x] Successful live HPA scale-up and scale-down verification.
 
 ---
 
-**KubeOps Platform** — Kubernetes visibility, observability, and operational management.
+**KubeOps Platform** — Kubernetes visibility, observability, reliability, and operational management.
