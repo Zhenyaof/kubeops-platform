@@ -22,6 +22,486 @@ metadata:
   name: grafana-node-dashboard
   namespace: monitoring
 data:
+  kubeops-api-reliability.json: |
+    {
+      "id": null,
+      "uid": "kubeops-api-reliability",
+      "title": "KubeOps - API Reliability & SLO",
+      "tags": [
+        "kubeops",
+        "reliability",
+        "slo",
+        "fastapi"
+      ],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "30s",
+      "time": {
+        "from": "now-7d",
+        "to": "now"
+      },
+      "panels": [
+        {
+          "id": 1,
+          "title": "API Availability \u2014 7 days",
+          "type": "stat",
+          "description": "Target: 99.5%. Based on non-probe API requests.",
+          "datasource": {
+            "type": "prometheus",
+            "name": "Prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 6,
+            "x": 0,
+            "y": 0
+          },
+          "targets": [
+            {
+              "expr": "100 * kubeops:api_availability:ratio_7d",
+              "legendFormat": "API Availability \u2014 7 days",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "decimals": 2,
+              "noValue": "No traffic observed",
+              "min": 0,
+              "max": 100
+            },
+            "overrides": []
+          },
+          "options": {
+            "noValue": "No traffic observed",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "orientation": "auto",
+            "justifyMode": "auto",
+            "textMode": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 2,
+          "title": "Latency Compliance \u2014 7 days",
+          "type": "stat",
+          "description": "Target: 95% of API requests below 500 ms.",
+          "datasource": {
+            "type": "prometheus",
+            "name": "Prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 6,
+            "x": 6,
+            "y": 0
+          },
+          "targets": [
+            {
+              "expr": "100 * kubeops:api_latency_compliance:ratio_7d",
+              "legendFormat": "Latency Compliance \u2014 7 days",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "decimals": 2,
+              "noValue": "No traffic observed",
+              "min": 0,
+              "max": 100
+            },
+            "overrides": []
+          },
+          "options": {
+            "noValue": "No traffic observed",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "orientation": "auto",
+            "justifyMode": "auto",
+            "textMode": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 3,
+          "title": "Availability Error Budget Remaining",
+          "type": "stat",
+          "description": "Remaining fraction of the 0.5% availability error budget.",
+          "datasource": {
+            "type": "prometheus",
+            "name": "Prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 6,
+            "x": 12,
+            "y": 0
+          },
+          "targets": [
+            {
+              "expr": "100 * kubeops:api_availability_error_budget:remaining_ratio_7d",
+              "legendFormat": "Availability Error Budget Remaining",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "decimals": 2,
+              "noValue": "No traffic observed",
+              "min": 0,
+              "max": 100
+            },
+            "overrides": []
+          },
+          "options": {
+            "noValue": "No traffic observed",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "orientation": "auto",
+            "justifyMode": "auto",
+            "textMode": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 4,
+          "title": "Latency Error Budget Remaining",
+          "type": "stat",
+          "description": "Remaining fraction of the 5% latency error budget.",
+          "datasource": {
+            "type": "prometheus",
+            "name": "Prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 6,
+            "x": 18,
+            "y": 0
+          },
+          "targets": [
+            {
+              "expr": "100 * kubeops:api_latency_error_budget:remaining_ratio_7d",
+              "legendFormat": "Latency Error Budget Remaining",
+              "refId": "A",
+              "instant": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "decimals": 2,
+              "noValue": "No traffic observed",
+              "min": 0,
+              "max": 100
+            },
+            "overrides": []
+          },
+          "options": {
+            "noValue": "No traffic observed",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "value",
+            "graphMode": "area",
+            "orientation": "auto",
+            "justifyMode": "auto",
+            "textMode": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 5,
+          "title": "API Request Rate",
+          "type": "timeseries",
+          "description": "Five-minute average request rate.",
+          "datasource": {
+            "type": "prometheus",
+            "name": "Prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 8
+          },
+          "targets": [
+            {
+              "expr": "kubeops:api_requests:rate5m",
+              "legendFormat": "API Request Rate",
+              "refId": "A",
+              "instant": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqps",
+              "decimals": 2,
+              "noValue": "No traffic observed"
+            },
+            "overrides": []
+          },
+          "options": {
+            "noValue": "No traffic observed",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          }
+        },
+        {
+          "id": 6,
+          "title": "HTTP 5xx Error Ratio",
+          "type": "timeseries",
+          "description": "Five-minute HTTP 5xx response ratio.",
+          "datasource": {
+            "type": "prometheus",
+            "name": "Prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 8
+          },
+          "targets": [
+            {
+              "expr": "100 * kubeops:api_errors:ratio_rate5m",
+              "legendFormat": "HTTP 5xx Error Ratio",
+              "refId": "A",
+              "instant": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "decimals": 2,
+              "noValue": "No traffic observed",
+              "min": 0,
+              "max": 100
+            },
+            "overrides": []
+          },
+          "options": {
+            "noValue": "No traffic observed",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          }
+        },
+        {
+          "id": 7,
+          "title": "Requests Under 500 ms \u2014 5 minutes",
+          "type": "timeseries",
+          "description": "Short-window latency compliance.",
+          "datasource": {
+            "type": "prometheus",
+            "name": "Prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 16
+          },
+          "targets": [
+            {
+              "expr": "100 * sum(rate(http_request_duration_seconds_bucket{{namespace=\"kubeops\",app=\"kubeops-backend\"},handler!=\"/health\",handler!=\"/metrics\",le=\"0.5\"}[5m]))\n        / sum(rate(http_request_duration_seconds_count{{namespace=\"kubeops\",app=\"kubeops-backend\"},handler!=\"/health\",handler!=\"/metrics\"}[5m]))",
+              "legendFormat": "Requests Under 500 ms \u2014 5 minutes",
+              "refId": "A",
+              "instant": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "decimals": 2,
+              "noValue": "No traffic observed",
+              "min": 0,
+              "max": 100
+            },
+            "overrides": []
+          },
+          "options": {
+            "noValue": "No traffic observed",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          }
+        },
+        {
+          "id": 8,
+          "title": "Availability Error Budget Burn Rate",
+          "type": "timeseries",
+          "description": "Five-minute availability error-budget burn rate. 1x is the sustainable rate.",
+          "datasource": {
+            "type": "prometheus",
+            "name": "Prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 16
+          },
+          "targets": [
+            {
+              "expr": "kubeops:api_errors:ratio_rate5m / 0.005",
+              "legendFormat": "Availability Error Budget Burn Rate",
+              "refId": "A",
+              "instant": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 2,
+              "noValue": "No traffic observed"
+            },
+            "overrides": []
+          },
+          "options": {
+            "noValue": "No traffic observed",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          }
+        },
+        {
+          "id": 9,
+          "title": "Latency Error Budget Burn Rate",
+          "type": "timeseries",
+          "description": "Five-minute latency error-budget burn rate. 1x is the sustainable rate.",
+          "datasource": {
+            "type": "prometheus",
+            "name": "Prometheus"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 24
+          },
+          "targets": [
+            {
+              "expr": "(\n        1 -\n        sum(rate(http_request_duration_seconds_bucket{{namespace=\"kubeops\",app=\"kubeops-backend\"},handler!=\"/health\",handler!=\"/metrics\",le=\"0.5\"}[5m]))\n        / sum(rate(http_request_duration_seconds_count{{namespace=\"kubeops\",app=\"kubeops-backend\"},handler!=\"/health\",handler!=\"/metrics\"}[5m]))\n        ) / 0.05",
+              "legendFormat": "Latency Error Budget Burn Rate",
+              "refId": "A",
+              "instant": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "decimals": 2,
+              "noValue": "No traffic observed"
+            },
+            "overrides": []
+          },
+          "options": {
+            "noValue": "No traffic observed",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          }
+        }
+      ]
+    }
   kubeops-node-overview.json: |
     {
       "uid": "kubeops-node-overview",
