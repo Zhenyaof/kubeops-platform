@@ -467,7 +467,7 @@ data:
           },
           "targets": [
             {
-              "expr": "(\n        1 -\n        sum(rate(http_request_duration_seconds_bucket{{namespace=\"kubeops\",app=\"kubeops-backend\"},handler!=\"/health\",handler!=\"/metrics\",le=\"0.5\"}[5m]))\n        / sum(rate(http_request_duration_seconds_count{{namespace=\"kubeops\",app=\"kubeops-backend\"},handler!=\"/health\",handler!=\"/metrics\"}[5m]))\n        ) / 0.05",
+              "expr": "(\n  1 -\n  sum(rate(http_request_duration_seconds_bucket{namespace=\"kubeops\",app=\"kubeops-backend\",handler!=\"/health\",handler!=\"/metrics\",le=\"0.5\"}[5m]))\n  / sum(rate(http_request_duration_seconds_count{namespace=\"kubeops\",app=\"kubeops-backend\",handler!=\"/health\",handler!=\"/metrics\"}[5m]))\n) / 0.05",
               "legendFormat": "Latency Error Budget Burn Rate",
               "refId": "A",
               "instant": false
