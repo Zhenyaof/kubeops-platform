@@ -112,6 +112,15 @@ async def handle_api_error(request: Request, exc: ApiException):
             content={"detail": get_kubernetes_message(exc)}
         )
 
+    if exc.status == 410:
+        # The continue token is older than the API server keeps history for
+        logger.info("Expired pagination token: %s", request.url.path)
+
+        return JSONResponse(
+            status_code=410,
+            content={"detail": get_kubernetes_message(exc)}
+        )
+
     if exc.status == 404:
         logger.info("Kubernetes resource not found: %s", request.url.path)
 

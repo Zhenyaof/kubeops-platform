@@ -1,7 +1,9 @@
 import logging
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
+from app.api.pagination import pagination_args, set_continue_header
+from app.api.params import ContinueQuery, LimitQuery
 from app.api.responses import CLUSTER_ERRORS, error_responses
 from app.services.kubernetes_service import get_core_v1_api
 from app.schemas.namespace import NamespaceResponse
@@ -19,14 +21,20 @@ router = APIRouter(
     "/namespaces",
     response_model=list[NamespaceResponse],
     summary="List Namespaces",
-    responses=error_responses(*CLUSTER_ERRORS)
+    responses=error_responses(410, *CLUSTER_ERRORS)
 )
-def get_namespaces():
+def get_namespaces(
+    response: Response,
+    limit: LimitQuery = None,
+    continue_token: ContinueQuery = None
+):
     """All namespaces with their phase (`Active` or `Terminating`) and
     creation time."""
     v1 = get_core_v1_api()
 
-    namespaces = v1.list_namespace()
+    namespaces = v1.list_namespace(**pagination_args(limit, continue_token))
+
+    set_continue_header(response, namespaces)
 
     result = []
 

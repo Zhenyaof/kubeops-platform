@@ -1,8 +1,9 @@
 import logging
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
-from app.api.params import NamespaceQuery
+from app.api.pagination import pagination_args, set_continue_header
+from app.api.params import ContinueQuery, LimitQuery, NamespaceQuery
 from app.api.responses import CLUSTER_ERRORS, error_responses
 from app.services.kubernetes_service import get_apps_v1_api
 from app.schemas.deployment import DeploymentResponse
@@ -59,17 +60,26 @@ def get_rollout_status(deployment):
     "/deployments",
     response_model=list[DeploymentResponse],
     summary="List Deployments",
-    responses=error_responses(*CLUSTER_ERRORS)
+    responses=error_responses(410, *CLUSTER_ERRORS)
 )
-def get_deployments(namespace: NamespaceQuery = None):
+def get_deployments(
+    response: Response,
+    namespace: NamespaceQuery = None,
+    limit: LimitQuery = None,
+    continue_token: ContinueQuery = None
+):
     """Deployments with replica counts and rollout status:
     `complete`, `progressing` or `failed` (progress deadline exceeded)."""
     apps_v1 = get_apps_v1_api()
 
+    page = pagination_args(limit, continue_token)
+
     if namespace:
-        deployments = apps_v1.list_namespaced_deployment(namespace)
+        deployments = apps_v1.list_namespaced_deployment(namespace, **page)
     else:
-        deployments = apps_v1.list_deployment_for_all_namespaces()
+        deployments = apps_v1.list_deployment_for_all_namespaces(**page)
+
+    set_continue_header(response, deployments)
 
     result = []
 
