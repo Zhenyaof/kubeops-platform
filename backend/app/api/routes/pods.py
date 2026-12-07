@@ -4,6 +4,7 @@ import logging
 from fastapi import APIRouter
 
 from app.api.params import NamespacePath, NamespaceQuery, PodNamePath
+from app.api.responses import CLUSTER_ERRORS, error_responses
 from app.services.kubernetes_service import get_core_v1_api
 from app.schemas.pod import (
     ContainerDetail,
@@ -76,8 +77,15 @@ def get_container_detail(container, status):
     return detail
 
 
-@router.get("/pods", response_model=list[PodResponse])
+@router.get(
+    "/pods",
+    response_model=list[PodResponse],
+    summary="List Pods",
+    responses=error_responses(*CLUSTER_ERRORS)
+)
 def get_pods(namespace: NamespaceQuery = None):
+    """Pods in all namespaces, or in one namespace when `namespace` is set.
+    Includes ready/total containers and the total restart count."""
     v1 = get_core_v1_api()
 
     if namespace:
@@ -94,9 +102,13 @@ def get_pods(namespace: NamespaceQuery = None):
 
 @router.get(
     "/pods/{namespace}/{pod_name}",
-    response_model=PodDetailResponse
+    response_model=PodDetailResponse,
+    summary="Get Pod details",
+    responses=error_responses(404, *CLUSTER_ERRORS)
 )
 def get_pod(namespace: NamespacePath, pod_name: PodNamePath):
+    """One Pod with its conditions and the state of each container,
+    including why the last run stopped (e.g. `OOMKilled`)."""
     v1 = get_core_v1_api()
 
     pod = v1.read_namespaced_pod(pod_name, namespace)

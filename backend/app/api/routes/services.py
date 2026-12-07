@@ -3,6 +3,7 @@ import logging
 from fastapi import APIRouter
 
 from app.api.params import NamespaceQuery
+from app.api.responses import CLUSTER_ERRORS, error_responses
 from app.services.kubernetes_service import get_core_v1_api
 from app.schemas.service import ServiceResponse
 
@@ -15,8 +16,14 @@ router = APIRouter(
 )
 
 
-@router.get("/services", response_model=list[ServiceResponse])
+@router.get(
+    "/services",
+    response_model=list[ServiceResponse],
+    summary="List Services",
+    responses=error_responses(*CLUSTER_ERRORS)
+)
 def get_services(namespace: NamespaceQuery = None):
+    """Services in all namespaces, or in one namespace when `namespace` is set."""
     v1 = get_core_v1_api()
 
     if namespace:

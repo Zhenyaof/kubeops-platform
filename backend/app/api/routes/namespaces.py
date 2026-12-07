@@ -2,6 +2,7 @@ import logging
 
 from fastapi import APIRouter
 
+from app.api.responses import CLUSTER_ERRORS, error_responses
 from app.services.kubernetes_service import get_core_v1_api
 from app.schemas.namespace import NamespaceResponse
 
@@ -14,8 +15,15 @@ router = APIRouter(
 )
 
 
-@router.get("/namespaces", response_model=list[NamespaceResponse])
+@router.get(
+    "/namespaces",
+    response_model=list[NamespaceResponse],
+    summary="List Namespaces",
+    responses=error_responses(*CLUSTER_ERRORS)
+)
 def get_namespaces():
+    """All namespaces with their phase (`Active` or `Terminating`) and
+    creation time."""
     v1 = get_core_v1_api()
 
     namespaces = v1.list_namespace()

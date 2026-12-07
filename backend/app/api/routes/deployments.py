@@ -3,6 +3,7 @@ import logging
 from fastapi import APIRouter
 
 from app.api.params import NamespaceQuery
+from app.api.responses import CLUSTER_ERRORS, error_responses
 from app.services.kubernetes_service import get_apps_v1_api
 from app.schemas.deployment import DeploymentResponse
 
@@ -54,8 +55,15 @@ def get_rollout_status(deployment):
     return "complete"
 
 
-@router.get("/deployments", response_model=list[DeploymentResponse])
+@router.get(
+    "/deployments",
+    response_model=list[DeploymentResponse],
+    summary="List Deployments",
+    responses=error_responses(*CLUSTER_ERRORS)
+)
 def get_deployments(namespace: NamespaceQuery = None):
+    """Deployments with replica counts and rollout status:
+    `complete`, `progressing` or `failed` (progress deadline exceeded)."""
     apps_v1 = get_apps_v1_api()
 
     if namespace:

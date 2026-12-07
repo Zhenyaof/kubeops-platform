@@ -18,10 +18,22 @@ from app.core.errors import register_exception_handlers
 
 logging.getLogger("app").setLevel(settings.log_level)
 
+OPENAPI_TAGS = [
+    {"name": "Health", "description": "Liveness and readiness probes"},
+    {"name": "Pods", "description": "Pods and their containers"},
+    {"name": "Pod Logs", "description": "Container logs, read from the kubelet"},
+    {"name": "Nodes", "description": "Cluster nodes"},
+    {"name": "Services", "description": "Kubernetes Services"},
+    {"name": "Deployments", "description": "Deployments and rollout status"},
+    {"name": "Namespaces", "description": "Namespaces"},
+    {"name": "Events", "description": "Kubernetes Events"},
+]
+
 app = FastAPI(
     title=settings.project_name,
     description=settings.project_description,
     version=settings.version,
+    openapi_tags=OPENAPI_TAGS,
     telemetry={"logs": False},
 )
 

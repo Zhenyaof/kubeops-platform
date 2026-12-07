@@ -2,6 +2,7 @@ import logging
 
 from fastapi import APIRouter
 
+from app.api.responses import CLUSTER_ERRORS, error_responses
 from app.services.kubernetes_service import get_core_v1_api
 from app.schemas.node import NodeResponse
 
@@ -14,8 +15,14 @@ router = APIRouter(
 )
 
 
-@router.get("/nodes", response_model=list[NodeResponse])
+@router.get(
+    "/nodes",
+    response_model=list[NodeResponse],
+    summary="List Nodes",
+    responses=error_responses(*CLUSTER_ERRORS)
+)
 def get_nodes():
+    """All Nodes with Ready status, roles, internal IP and kubelet version."""
     v1 = get_core_v1_api()
 
     nodes = v1.list_node()
