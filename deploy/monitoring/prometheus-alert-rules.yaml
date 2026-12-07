@@ -289,7 +289,7 @@ data:
 
           - alert: KubeopsHPAMetricsMissing
             expr: |
-              absent(kube_horizontalpodautoscaler_status_current_replicas{namespace="kubeops",horizontalpodautoscaler="kubeops-backend"})
+              absent(kube_horizontalpodautoscaler_status_current_replicas{exported_namespace="kubeops",horizontalpodautoscaler="kubeops-backend"})
             for: 10m
             labels:
               severity: warning
