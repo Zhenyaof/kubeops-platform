@@ -1,4 +1,6 @@
 
+import logging
+
 from fastapi import FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
 
@@ -11,17 +13,15 @@ from app.api.routes.namespaces import router as namespaces_router
 from app.api.routes.pod_logs import router as pod_logs_router
 from app.api.routes.events import router as events_router
 
-from app.core.config import (
-    PROJECT_NAME,
-    PROJECT_DESCRIPTION,
-    VERSION,
-)
+from app.core.config import settings
 from app.core.errors import register_exception_handlers
 
+logging.getLogger("app").setLevel(settings.log_level)
+
 app = FastAPI(
-    title=PROJECT_NAME,
-    description=PROJECT_DESCRIPTION,
-    version=VERSION,
+    title=settings.project_name,
+    description=settings.project_description,
+    version=settings.version,
     telemetry={"logs": False},
 )
 
