@@ -126,7 +126,6 @@ def test_expired_token_returns_410(monkeypatch):
     {"limit": 1001},
     {"limit": "many"},
     {"continue": ""},
-    {"continue": "bad token with spaces"},
     {"continue": "a" * 4097},
 ])
 def test_invalid_pagination_returns_422(monkeypatch, params):
@@ -136,3 +135,19 @@ def test_invalid_pagination_returns_422(monkeypatch, params):
 
     assert response.status_code == 422
     list_method.assert_not_called()
+
+
+@pytest.mark.parametrize("token", [
+    "token with spaces",
+    "a:b;c,d!e@f#g$h%i^j&k*l(m)n",
+    "tilde~quote'double\"pipe|",
+    "ünïcödé-tøken",
+])
+def test_continue_token_is_passed_through_unchanged(monkeypatch, token):
+    # Tokens are opaque, so any characters must reach Kubernetes as they are
+    list_method = mock_api(monkeypatch, pods, "get_core_v1_api", "list_pod_for_all_namespaces", page())
+
+    response = client.get("/api/v1/cluster/pods", params={"continue": token})
+
+    assert response.status_code == 200
+    list_method.assert_called_once_with(_continue=token)

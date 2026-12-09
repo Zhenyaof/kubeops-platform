@@ -64,13 +64,14 @@ LimitQuery = Annotated[
     )
 ]
 
+# Continue tokens are opaque to clients, so only the length is checked and
+# Kubernetes itself rejects tokens it did not issue
 ContinueQuery = Annotated[
     str | None,
     Query(
         alias="continue",
         min_length=1,
         max_length=4096,
-        pattern=r"^[A-Za-z0-9_\-=+/.]+$",
         description="X-Continue-Token from the previous page",
     )
 ]
