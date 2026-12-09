@@ -1,7 +1,10 @@
 import logging
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
+from app.api.pagination import pagination_args, set_continue_header
+from app.api.params import ContinueQuery, LimitQuery
+from app.api.responses import CLUSTER_ERRORS, error_responses
 from app.services.kubernetes_service import get_core_v1_api
 from app.schemas.node import NodeResponse
 
@@ -14,11 +17,23 @@ router = APIRouter(
 )
 
 
-@router.get("/nodes", response_model=list[NodeResponse])
-def get_nodes():
+@router.get(
+    "/nodes",
+    response_model=list[NodeResponse],
+    summary="List Nodes",
+    responses=error_responses(410, *CLUSTER_ERRORS)
+)
+def get_nodes(
+    response: Response,
+    limit: LimitQuery = None,
+    continue_token: ContinueQuery = None
+):
+    """All Nodes with Ready status, roles, internal IP and kubelet version."""
     v1 = get_core_v1_api()
 
-    nodes = v1.list_node()
+    nodes = v1.list_node(**pagination_args(limit, continue_token))
+
+    set_continue_header(response, nodes)
 
     result = []
 

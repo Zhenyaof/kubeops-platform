@@ -1,9 +1,17 @@
 
 import logging
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
-from app.api.params import NamespacePath, NamespaceQuery, PodNamePath
+from app.api.pagination import pagination_args, set_continue_header
+from app.api.params import (
+    ContinueQuery,
+    LimitQuery,
+    NamespacePath,
+    NamespaceQuery,
+    PodNamePath
+)
+from app.api.responses import CLUSTER_ERRORS, error_responses
 from app.services.kubernetes_service import get_core_v1_api
 from app.schemas.pod import (
     ContainerDetail,
@@ -76,14 +84,30 @@ def get_container_detail(container, status):
     return detail
 
 
-@router.get("/pods", response_model=list[PodResponse])
-def get_pods(namespace: NamespaceQuery = None):
+@router.get(
+    "/pods",
+    response_model=list[PodResponse],
+    summary="List Pods",
+    responses=error_responses(410, *CLUSTER_ERRORS)
+)
+def get_pods(
+    response: Response,
+    namespace: NamespaceQuery = None,
+    limit: LimitQuery = None,
+    continue_token: ContinueQuery = None
+):
+    """Pods in all namespaces, or in one namespace when `namespace` is set.
+    Includes ready/total containers and the total restart count."""
     v1 = get_core_v1_api()
 
+    page = pagination_args(limit, continue_token)
+
     if namespace:
-        pods = v1.list_namespaced_pod(namespace)
+        pods = v1.list_namespaced_pod(namespace, **page)
     else:
-        pods = v1.list_pod_for_all_namespaces()
+        pods = v1.list_pod_for_all_namespaces(**page)
+
+    set_continue_header(response, pods)
 
     result = [PodResponse(**get_pod_summary(pod)) for pod in pods.items]
 
@@ -94,9 +118,13 @@ def get_pods(namespace: NamespaceQuery = None):
 
 @router.get(
     "/pods/{namespace}/{pod_name}",
-    response_model=PodDetailResponse
+    response_model=PodDetailResponse,
+    summary="Get Pod details",
+    responses=error_responses(404, *CLUSTER_ERRORS)
 )
 def get_pod(namespace: NamespacePath, pod_name: PodNamePath):
+    """One Pod with its conditions and the state of each container,
+    including why the last run stopped (e.g. `OOMKilled`)."""
     v1 = get_core_v1_api()
 
     pod = v1.read_namespaced_pod(pod_name, namespace)

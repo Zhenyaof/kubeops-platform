@@ -103,13 +103,19 @@ http://127.0.0.1:8000
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/health` | Backend health check |
+| GET | `/health` | Liveness check |
+| GET | `/ready` | Readiness check (Kubernetes API reachable) |
 | GET | `/api/v1/cluster/pods` | List Pods |
+| GET | `/api/v1/cluster/pods/{namespace}/{pod_name}` | Pod details |
+| GET | `/api/v1/cluster/pods/{namespace}/{pod_name}/logs` | Pod logs |
 | GET | `/api/v1/cluster/nodes` | List Nodes |
 | GET | `/api/v1/cluster/services` | List Services |
+| GET | `/api/v1/cluster/deployments` | List Deployments with rollout status |
+| GET | `/api/v1/cluster/namespaces` | List Namespaces |
+| GET | `/api/v1/cluster/events` | List Events |
 | GET | `/docs` | Swagger API documentation |
 
-The backend also provides Kubernetes workload information, Events, and Pod log retrieval.
+See [backend/README.md](backend/README.md) for parameters, pagination, error responses, configuration, authentication, required RBAC permissions and the Secrets policy.
 
 ## Kubernetes Autoscaling
 

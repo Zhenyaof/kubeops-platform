@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 
 from app.api.params import NamespaceQuery, POD_NAME_PATTERN
+from app.api.responses import CLUSTER_ERRORS, error_responses
 from app.services.kubernetes_service import get_core_v1_api
 from app.schemas.event import EventResponse
 
@@ -59,7 +60,12 @@ def to_event_response(event):
     )
 
 
-@router.get("/events", response_model=list[EventResponse])
+@router.get(
+    "/events",
+    response_model=list[EventResponse],
+    summary="List Events",
+    responses=error_responses(*CLUSTER_ERRORS)
+)
 def get_events(
     namespace: NamespaceQuery = None,
     kind: Annotated[
@@ -89,6 +95,8 @@ def get_events(
         Query(ge=1, le=1000, description="Maximum number of events, newest first")
     ] = 100
 ):
+    """Kubernetes Events, newest first. Filter by namespace, by the related
+    resource (`kind` and `name`) and by `type`."""
     v1 = get_core_v1_api()
 
     field_selector = get_field_selector(kind, name, type)

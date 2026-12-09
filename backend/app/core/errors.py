@@ -5,7 +5,12 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from kubernetes.client.exceptions import ApiException
 from kubernetes.config.config_exception import ConfigException
-from urllib3.exceptions import HTTPError
+from urllib3.exceptions import (
+    HTTPError,
+    MaxRetryError,
+    NewConnectionError,
+    TimeoutError
+)
 
 
 logger = logging.getLogger(__name__)
@@ -42,12 +47,47 @@ async def handle_config_error(request: Request, exc: ConfigException):
     )
 
 
+def is_timeout(exc: HTTPError):
+    # After the retries run out, urllib3 wraps the error in MaxRetryError
+    reason = exc.reason if isinstance(exc, MaxRetryError) else exc
+
+    # urllib3 makes "connection refused" a subclass of the connect timeout
+    # error for backwards compatibility, but it is not a timeout
+    if isinstance(reason, NewConnectionError):
+        return False
+
+    return isinstance(reason, TimeoutError)
+
+
 async def handle_connection_error(request: Request, exc: HTTPError):
+    if is_timeout(exc):
+        logger.error("Kubernetes API request timed out: %s", request.url.path)
+
+        return JSONResponse(
+            status_code=504,
+            content={"detail": "Kubernetes API request timed out"}
+        )
+
     logger.exception("Failed to connect to Kubernetes cluster", exc_info=exc)
 
     return JSONResponse(
         status_code=503,
         content={"detail": "Kubernetes cluster is unavailable"}
+    )
+
+
+async def handle_unexpected_error(request: Request, exc: Exception):
+    # Last resort: log the details, return a generic JSON error
+    logger.exception(
+        "Unexpected error while handling %s %s",
+        request.method,
+        request.url.path,
+        exc_info=exc
+    )
+
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"}
     )
 
 
@@ -69,6 +109,15 @@ async def handle_api_error(request: Request, exc: ApiException):
 
         return JSONResponse(
             status_code=400,
+            content={"detail": get_kubernetes_message(exc)}
+        )
+
+    if exc.status == 410:
+        # The continue token is older than the API server keeps history for
+        logger.info("Expired pagination token: %s", request.url.path)
+
+        return JSONResponse(
+            status_code=410,
             content={"detail": get_kubernetes_message(exc)}
         )
 
@@ -95,3 +144,4 @@ def register_exception_handlers(app: FastAPI):
     app.add_exception_handler(ConfigException, handle_config_error)
     app.add_exception_handler(HTTPError, handle_connection_error)
     app.add_exception_handler(ApiException, handle_api_error)
+    app.add_exception_handler(Exception, handle_unexpected_error)

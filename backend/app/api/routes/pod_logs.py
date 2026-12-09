@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query
 
 from app.api.params import ContainerQuery, NamespacePath, PodNamePath
+from app.api.responses import CLUSTER_ERRORS, error_responses
 from app.services.kubernetes_service import get_core_v1_api
 from app.schemas.pod_log import PodLogResponse
 
@@ -53,7 +54,9 @@ def choose_container(pod, container):
 
 @router.get(
     "/pods/{namespace}/{pod_name}/logs",
-    response_model=PodLogResponse
+    response_model=PodLogResponse,
+    summary="Get Pod logs",
+    responses=error_responses(400, 404, *CLUSTER_ERRORS)
 )
 def get_pod_logs(
     namespace: NamespacePath,
@@ -68,6 +71,8 @@ def get_pod_logs(
         Query(description="Return the log of the previous, crashed container")
     ] = False
 ):
+    """The last `tail_lines` lines of one container's log. `container` is
+    required when the Pod has more than one container. Capped at 1 MiB."""
     v1 = get_core_v1_api()
 
     pod = v1.read_namespaced_pod(pod_name, namespace)

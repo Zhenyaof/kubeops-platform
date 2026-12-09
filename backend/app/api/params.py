@@ -50,3 +50,28 @@ PodNamePath = Annotated[
         examples=["nginx-7d9f8b6c5-x2k4p"]
     )
 ]
+
+LimitQuery = Annotated[
+    int | None,
+    Query(
+        ge=1,
+        le=1000,
+        description=(
+            "Maximum number of items in this page. When more items exist, "
+            "the response has an X-Continue-Token header for the next page"
+        ),
+        examples=[100]
+    )
+]
+
+# Continue tokens are opaque to clients, so only the length is checked and
+# Kubernetes itself rejects tokens it did not issue
+ContinueQuery = Annotated[
+    str | None,
+    Query(
+        alias="continue",
+        min_length=1,
+        max_length=4096,
+        description="X-Continue-Token from the previous page",
+    )
+]

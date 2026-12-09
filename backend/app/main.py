@@ -1,5 +1,7 @@
 
-from fastapi import FastAPI
+import logging
+
+from fastapi import Depends, FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.routes.services import router as services_router
@@ -11,30 +13,62 @@ from app.api.routes.namespaces import router as namespaces_router
 from app.api.routes.pod_logs import router as pod_logs_router
 from app.api.routes.events import router as events_router
 
-from app.core.config import (
-    PROJECT_NAME,
-    PROJECT_DESCRIPTION,
-    VERSION,
-)
+from app.api.responses import error_responses
+from app.core.config import settings
 from app.core.errors import register_exception_handlers
+from app.core.security import add_cors, require_api_key
+
+logging.getLogger("app").setLevel(settings.log_level)
+logger = logging.getLogger("app.main")
+
+OPENAPI_TAGS = [
+    {"name": "Health", "description": "Liveness and readiness probes"},
+    {"name": "Pods", "description": "Pods and their containers"},
+    {"name": "Pod Logs", "description": "Container logs, read from the kubelet"},
+    {"name": "Nodes", "description": "Cluster nodes"},
+    {"name": "Services", "description": "Kubernetes Services"},
+    {"name": "Deployments", "description": "Deployments and rollout status"},
+    {"name": "Namespaces", "description": "Namespaces"},
+    {"name": "Events", "description": "Kubernetes Events"},
+]
 
 app = FastAPI(
-    title=PROJECT_NAME,
-    description=PROJECT_DESCRIPTION,
-    version=VERSION,
+    title=settings.project_name,
+    description=settings.project_description,
+    version=settings.version,
+    openapi_tags=OPENAPI_TAGS,
     telemetry={"logs": False},
 )
 
 register_exception_handlers(app)
+add_cors(app, settings)
 
+if not settings.auth_enabled:
+    logger.warning(
+        "API authentication is disabled. Set KUBEOPS_AUTH_ENABLED=true "
+        "and KUBEOPS_API_KEYS outside local development."
+    )
+
+# Health checks stay open for Kubernetes probes and monitoring
 app.include_router(health_router)
-app.include_router(pods_router)
-app.include_router(nodes_router)
-app.include_router(services_router)
-app.include_router(deployments_router)
-app.include_router(namespaces_router)
-app.include_router(pod_logs_router)
-app.include_router(events_router)
+
+# Everything under /api/v1/cluster needs an API key when auth is enabled
+CLUSTER_ROUTERS = [
+    pods_router,
+    nodes_router,
+    services_router,
+    deployments_router,
+    namespaces_router,
+    pod_logs_router,
+    events_router,
+]
+
+for router in CLUSTER_ROUTERS:
+    app.include_router(
+        router,
+        dependencies=[Depends(require_api_key)],
+        responses=error_responses(401)
+    )
 
 
 # Prometheus HTTP request metrics.
