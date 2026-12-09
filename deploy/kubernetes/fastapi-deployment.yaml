@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: backend
-          image: localhost/kubeops-backend:cd-test-metrics-20261207
+          image: localhost/kubeops-backend:stage2-auth-20261209
           imagePullPolicy: Never
           ports:
             - name: http
@@ -48,6 +48,13 @@ spec:
               value: "1"
             - name: PYTHONUNBUFFERED
               value: "1"
+            - name: KUBEOPS_AUTH_ENABLED
+              value: "true"
+            - name: KUBEOPS_API_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: kubeops-api-keys
+                  key: KUBEOPS_API_KEYS
           resources:
             requests:
               cpu: 100m
@@ -72,7 +79,7 @@ spec:
             failureThreshold: 12
           readinessProbe:
             httpGet:
-              path: /health
+              path: /ready
               port: http
             periodSeconds: 10
           livenessProbe:
