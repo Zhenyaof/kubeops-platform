@@ -11,7 +11,7 @@ rules:
       - namespaces
       - nodes
       - events
-    verbs: ["get", "list", "watch"]
+    verbs: ["get", "list"]
 
   # Pod logs
   - apiGroups: [""]
@@ -23,4 +23,4 @@ rules:
   - apiGroups: ["apps"]
     resources:
       - deployments
-    verbs: ["get", "list", "watch"]
+    verbs: ["get", "list"]
