@@ -48,7 +48,11 @@ command -v tar >/dev/null
 command -v sha256sum >/dev/null
 command -v python3 >/dev/null
 
-sudo -v
+SUDO=()
+if (( EUID != 0 )); then
+    SUDO=(sudo)
+    sudo -v
+fi
 
 COMPONENTS=(prometheus grafana loki alertmanager)
 
@@ -242,7 +246,7 @@ echo "Creating consistent offline data archives..."
 for d in "${COMPONENTS[@]}"; do
     echo "Backing up $d..."
 
-    sudo tar --numeric-owner --xattrs --acls \
+    "${SUDO[@]}" tar --numeric-owner --xattrs --acls \
         -czf "$BACKUP_DIR/${d}-data.tar.gz" \
         -C "${DATA_PATHS[$d]}" .
 done

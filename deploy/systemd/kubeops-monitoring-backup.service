@@ -1,0 +1,20 @@
+[Unit]
+Description=KubeOps Monitoring PVC Backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+Environment=HOME=/home/kuber
+Environment=KUBECONFIG=/home/kuber/.kube/config
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=GIT_CONFIG_COUNT=1
+Environment=GIT_CONFIG_KEY_0=safe.directory
+Environment=GIT_CONFIG_VALUE_0=/home/kuber/Desktop/kubeops-platform
+WorkingDirectory=/home/kuber/Desktop/kubeops-platform
+UMask=0022
+Nice=10
+ExecStart=/bin/bash /home/kuber/Desktop/kubeops-platform/scripts/run_scheduled_backup.sh
+TimeoutStartSec=2h

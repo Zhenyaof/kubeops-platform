@@ -138,3 +138,42 @@ or cron job.
 
 The verification script extracts files into temporary directories. It does
 not overwrite or recreate live PVCs.
+
+
+## Scheduled monitoring backups
+
+A systemd timer runs the monitoring backup daily at 02:30 in the VM's local
+timezone, with up to 10 minutes of randomized delay.
+
+The timer invokes scripts/run_scheduled_backup.sh. The wrapper attempts to
+mount the VMware shared folder at /mnt/hgfs when necessary, checks the backup
+destination, and runs the existing backup script non-interactively.
+
+The service runs as root and uses /home/kuber/.kube/config for Kubernetes
+access. The backup script supports root execution without invoking sudo
+unnecessarily. The existing 14-day retention policy applies to automated
+backup directories.
+
+Install or update the units using the following commands:
+
+    sudo install -o root -g root -m 0644 deploy/systemd/kubeops-monitoring-backup.service /etc/systemd/system/
+    sudo install -o root -g root -m 0644 deploy/systemd/kubeops-monitoring-backup.timer /etc/systemd/system/
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now kubeops-monitoring-backup.timer
+
+Check the next scheduled run with:
+
+    systemctl list-timers kubeops-monitoring-backup.timer
+
+Inspect logs with:
+
+    sudo journalctl -u kubeops-monitoring-backup.service
+
+Persistent=false means missed runs while the VM is powered off are skipped.
+Enabling the timer does not launch a backup immediately. A manual service start
+does perform a real backup and temporarily stops the four monitoring storage
+deployments.
+
+Disable the schedule with:
+
+    sudo systemctl disable --now kubeops-monitoring-backup.timer

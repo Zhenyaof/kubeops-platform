@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily KubeOps Monitoring Backup Schedule
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=10m
+AccuracySec=1min
+Persistent=false
+Unit=kubeops-monitoring-backup.service
+
+[Install]
+WantedBy=timers.target
