@@ -76,7 +76,7 @@ a full application restore onto replacement PVCs.
 ## 6. Recovery Limitations
 
 - Backups are currently stored on the same physical machine as the lab.
-- Automated scheduling and retention are pending.
+- The reusable backup script applies 14-day retention to its own generated backup directories. Automated scheduling remains pending.
 - Full application-level recovery testing is pending.
 - External or remote backup replication is pending.
 - Secret values are intentionally excluded from Git backups.
@@ -98,3 +98,43 @@ SHA-256 integrity checks passed.
 All four monitoring data archives passed extraction testing.
 
 Original monitoring PVCs preserved.
+
+
+## 9. Reusable Backup Tooling
+
+Two reusable scripts are provided:
+
+- `scripts/backup_monitoring.sh`
+- `scripts/verify_monitoring_backup.sh`
+
+Run an interactive backup:
+
+```bash
+./scripts/backup_monitoring.sh
+```
+
+The backup pauses Prometheus, Grafana, Loki, and Alertmanager to create
+consistent offline archives. It restores their original replica counts
+afterward.
+
+For deliberate non-interactive execution:
+
+```bash
+./scripts/backup_monitoring.sh --yes
+```
+
+The script retains 14 days of its own generated backup directories.
+It does not delete manually created backup directories.
+
+Verify and extraction-test a backup:
+
+```bash
+./scripts/verify_monitoring_backup.sh /mnt/hgfs/KubeOpsBackups/BACKUP_DIRECTORY
+```
+
+Automated scheduling is intentionally not enabled. Select an acceptable
+monitoring maintenance window before configuring a weekly systemd timer
+or cron job.
+
+The verification script extracts files into temporary directories. It does
+not overwrite or recreate live PVCs.
