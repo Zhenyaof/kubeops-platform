@@ -520,7 +520,7 @@ See [docs/backup-disaster-recovery.md](docs/backup-disaster-recovery.md) for ins
 
 ```bash
 cd backend
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 python -m pytest tests/ -v
 ```
 

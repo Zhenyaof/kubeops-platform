@@ -146,12 +146,22 @@ Kubernetes Secret values must never be exposed through API responses.
 
 ```bash
 cd backend
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # app + test tools
 uvicorn app.main:app --reload
 python -m pytest tests/ -v
 ```
 
 Tests mock the Kubernetes API, so they need no cluster and give the same result on every machine.
+
+### Coverage
+
+Every test run also measures branch coverage of `app/` (settings in `pyproject.toml`) and prints the lines that are not covered. The run fails when total coverage drops below **95%**, so CI catches new code without tests. Current coverage is about 99%.
+
+To run a single test file quickly without the coverage check:
+
+```bash
+python -m pytest tests/test_pods.py --no-cov
+```
 
 | Area | Tests |
 |---|---|
@@ -162,3 +172,4 @@ Tests mock the Kubernetes API, so they need no cluster and give the same result 
 | Security | `test_security.py` |
 | OpenAPI completeness | `test_openapi.py` |
 | Metrics | `test_metrics.py` |
+| Edge cases (node status, missing fields, config source) | `test_edge_cases.py` |

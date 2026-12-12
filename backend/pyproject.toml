@@ -1,0 +1,15 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Every test run also measures coverage and fails below the threshold.
+# For a quick run of one file, add --no-cov.
+addopts = "--cov=app --cov-branch --cov-report=term-missing:skip-covered"
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 95
+precision = 2
+show_missing = true
+skip_covered = true
