@@ -229,3 +229,84 @@ The restore container exited with code 0. All four replacement PVCs reached Boun
 The initial Job had a 900-second active deadline. Storage provisioning delays caused the Job controller to record DeadlineExceeded before the restore Pod ran successfully. The reusable template now uses a 3600-second active deadline and a 65-minute wait.
 
 This test verifies archive extraction and file presence on replacement PVCs, not application-level startup.
+
+## Off-host backup replication
+
+Completed automated monitoring backups can be replicated to a separate Linux
+server over SSH using rsync. SSH encrypts the transfer in transit. The remote
+server must have SSH access and rsync installed.
+
+Replication is connected to the local backup service using ExecStartPost.
+It runs only after the local backup command succeeds. Replication failures are
+logged but do not mark a successful local backup as failed and do not delete
+the local backup.
+
+The integration is intentionally inactive until a remote configuration file
+and verified SSH host key are installed.
+
+### Prepare SSH access
+
+Install rsync and the OpenSSH client on the KubeOps VM. Install rsync and
+OpenSSH server on the remote Linux server.
+
+Create a dedicated root-owned SSH identity on the KubeOps VM:
+
+    sudo install -d -o root -g root -m 0700 /etc/kubeops/ssh
+    sudo ssh-keygen -t ed25519 -N '' -f /etc/kubeops/ssh/backup_ed25519 -C kubeops-backup-replication
+    sudo chmod 0600 /etc/kubeops/ssh/backup_ed25519
+    sudo chmod 0644 /etc/kubeops/ssh/backup_ed25519.pub
+
+Add the public key from
+`/etc/kubeops/ssh/backup_ed25519.pub` to the dedicated remote user's
+`~/.ssh/authorized_keys`.
+
+Obtain the remote SSH host-key fingerprint through a trusted channel and
+verify it with the remote administrator before adding the host key:
+
+    sudo ssh-keyscan -p 22 -H backup.example.net | sudo tee -a /etc/kubeops/ssh/known_hosts
+    sudo chmod 0600 /etc/kubeops/ssh/known_hosts
+
+Do not trust an unverified ssh-keyscan result by itself.
+
+### Configure the remote destination
+
+Copy the example configuration to the root-only system location and edit
+the values for the actual remote host, user, port and absolute directory:
+
+    sudo install -d -o root -g root -m 0700 /etc/kubeops
+    sudo install -o root -g root -m 0600 deploy/disaster-recovery/backup-replication.env.example /etc/kubeops/backup-replication.env
+    sudoedit /etc/kubeops/backup-replication.env
+
+The replication script validates the host, user, port and remote path before
+using them. Keep this configuration root-owned and mode 0600. Do not commit
+real server addresses, credentials or private keys to Git.
+
+### Test and enable replication
+
+After installing and verifying the SSH key and remote host key, install rsync
+on both systems and test the connection using the configured identity.
+
+Run a manual replication test:
+
+    sudo bash scripts/replicate_latest_monitoring_backup.sh
+
+The script selects the latest completed automated backup, verifies its local
+checksums, transfers it into a remote staging directory, verifies the remote
+checksums, and then renames it to its final backup directory.
+
+Remote retention removes only old directories matching the
+`kubeops-monitoring-*` naming pattern. The default retention is 30 days.
+Local backups are not removed by replication.
+
+The backup service invokes replication automatically after a successful
+local backup. Update the installed systemd unit after deploying this change:
+
+    sudo install -o root -g root -m 0644 deploy/systemd/kubeops-monitoring-backup.service /etc/systemd/system/kubeops-monitoring-backup.service
+    sudo systemctl daemon-reload
+
+A missing remote configuration causes replication to be skipped. A remote
+connection or transfer failure is logged and does not invalidate the local
+backup.
+
+SSH protects data in transit. At-rest encryption must be provided by the
+remote storage system or filesystem if required.
