@@ -289,6 +289,8 @@ Local development URL:
 | GET | `/api/v1/cluster/deployments` | List Deployments |
 | GET | `/api/v1/cluster/namespaces` | List Namespaces |
 | GET | `/api/v1/cluster/events` | List Events |
+| GET | `/api/v1/cluster/metrics/pods` | Pod CPU and memory usage |
+| GET | `/api/v1/cluster/metrics/nodes` | Node CPU and memory usage |
 | GET | `/docs` | Swagger API documentation |
 
 Cluster endpoints require an API key when authentication is enabled:

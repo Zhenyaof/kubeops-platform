@@ -19,6 +19,8 @@ Interactive docs: `http://127.0.0.1:8000/docs` (every endpoint lists its paramet
 | GET | `/api/v1/cluster/deployments` | Deployments with replica counts and rollout status |
 | GET | `/api/v1/cluster/namespaces` | Namespaces |
 | GET | `/api/v1/cluster/events` | Events, newest first |
+| GET | `/api/v1/cluster/metrics/pods` | CPU and memory usage of Pods and their containers |
+| GET | `/api/v1/cluster/metrics/nodes` | CPU and memory usage of Nodes, with % of allocatable |
 
 ### Query parameters
 
@@ -28,6 +30,7 @@ Interactive docs: `http://127.0.0.1:8000/docs` (every endpoint lists its paramet
 | Nodes, Namespaces | `limit`, `continue` |
 | Pod Logs | `container`, `tail_lines` (1 to 5000, default 100), `previous` |
 | Events | `namespace`, `kind`, `name`, `type` (`Normal` / `Warning`), `limit` (1 to 1000, default 100) |
+| Pod metrics | `namespace` |
 
 All names are validated (lowercase DNS names, length limits). Invalid values return `422` before the Kubernetes API is called.
 
@@ -46,6 +49,19 @@ With authentication enabled, add the key header:
 ```bash
 curl -H "X-API-Key: $KUBEOPS_API_KEY" http://127.0.0.1:8000/api/v1/cluster/nodes
 ```
+
+### Resource metrics
+
+`/metrics/pods` and `/metrics/nodes` read current usage from metrics-server (`metrics.k8s.io`), like `kubectl top`. CPU is in millicores (`1000` = one core) and memory in bytes. Node percentages are relative to the Node's allocatable capacity, the part Pods may use after system reservations.
+
+```json
+{"name": "worker-01", "cpu_millicores": 350, "memory_bytes": 2147483648,
+ "cpu_allocatable_millicores": 4000, "memory_allocatable_bytes": 8589934592,
+ "cpu_percent": 8.8, "memory_percent": 25.0,
+ "timestamp": "2026-12-13T10:00:00Z", "window": "20.04s"}
+```
+
+Values are averages over the `window` ending at `timestamp` (metrics-server refreshes about every 15 seconds). For history and graphs, use Prometheus and Grafana. If metrics-server is not installed or not answering, both endpoints return `503`.
 
 ### Pagination
 
@@ -130,6 +146,8 @@ The backend runs as the `fastapi-sa` ServiceAccount with the read-only `fastapi-
 | Namespaces | `""` | `namespaces` | `list` |
 | Events | `""` | `events` | `list` |
 | Deployments | `apps` | `deployments` | `list` |
+| Pod metrics | `metrics.k8s.io` | `pods` | `list` |
+| Node metrics | `metrics.k8s.io` | `nodes` | `list`, plus core `nodes` `list` for allocatable |
 | `/ready` | | `/version` (non-resource URL) | `get`, allowed for all authenticated users by default |
 
 The backend never needs `create`, `update`, `patch`, `delete`, `secrets`, `pods/exec` or `pods/attach`.
@@ -159,6 +177,7 @@ Tests mock the Kubernetes API, so they need no cluster and give the same result 
 | Filters and pagination | `test_namespace_filter.py`, `test_pagination.py` |
 | Errors, timeouts, client | `test_errors.py`, `test_reliability.py` |
 | Health and readiness | `test_health.py`, `test_readiness.py` |
+| Resource metrics | `test_metrics_api.py` |
 | Security | `test_security.py` |
 | OpenAPI completeness | `test_openapi.py` |
 | Metrics | `test_metrics.py` |

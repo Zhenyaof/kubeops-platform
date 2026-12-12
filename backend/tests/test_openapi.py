@@ -26,6 +26,8 @@ def test_all_cluster_endpoints_are_documented():
     assert sorted(CLUSTER_ENDPOINTS) == [
         "/api/v1/cluster/deployments",
         "/api/v1/cluster/events",
+        "/api/v1/cluster/metrics/nodes",
+        "/api/v1/cluster/metrics/pods",
         "/api/v1/cluster/namespaces",
         "/api/v1/cluster/nodes",
         "/api/v1/cluster/pods",

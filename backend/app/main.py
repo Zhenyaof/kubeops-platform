@@ -12,6 +12,7 @@ from app.api.routes.deployments import router as deployments_router
 from app.api.routes.namespaces import router as namespaces_router
 from app.api.routes.pod_logs import router as pod_logs_router
 from app.api.routes.events import router as events_router
+from app.api.routes.metrics import router as metrics_router
 
 from app.api.responses import error_responses
 from app.core.config import settings
@@ -30,6 +31,7 @@ OPENAPI_TAGS = [
     {"name": "Deployments", "description": "Deployments and rollout status"},
     {"name": "Namespaces", "description": "Namespaces"},
     {"name": "Events", "description": "Kubernetes Events"},
+    {"name": "Metrics", "description": "CPU and memory usage from metrics-server"},
 ]
 
 app = FastAPI(
@@ -61,6 +63,7 @@ CLUSTER_ROUTERS = [
     namespaces_router,
     pod_logs_router,
     events_router,
+    metrics_router,
 ]
 
 for router in CLUSTER_ROUTERS:

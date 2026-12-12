@@ -63,3 +63,8 @@ def get_apps_v1_api():
 
 def get_version_api():
     return client.VersionApi(get_api_client())
+
+
+def get_custom_objects_api():
+    # metrics.k8s.io has no typed client, so it is read as custom objects
+    return client.CustomObjectsApi(get_api_client())
