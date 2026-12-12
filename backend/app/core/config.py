@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     project_description: str = "Kubernetes Cluster Management API"
     version: str = "1.0.0"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    # "json" gives one JSON object per line for Loki, "text" is easier to
+    # read during local development
+    log_format: Literal["json", "text"] = "json"
 
     # Seconds to wait for a connection to, and a response from, the API server
     kubernetes_connect_timeout: float = Field(default=5, gt=0)

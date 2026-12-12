@@ -25,4 +25,6 @@ USER 10001:10001
 
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# The app writes its own JSON access log with request IDs, so uvicorn's
+# plain-text access log is turned off to avoid duplicate lines in Loki
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

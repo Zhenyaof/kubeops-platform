@@ -7,6 +7,7 @@ from fastapi.security import APIKeyHeader
 
 from app.api.pagination import CONTINUE_HEADER
 from app.core.config import Settings, get_settings
+from app.core.request_logging import REQUEST_ID_HEADER
 
 
 logger = logging.getLogger(__name__)
@@ -63,7 +64,7 @@ def add_cors(app: FastAPI, settings: Settings):
         CORSMiddleware,
         allow_origins=origins,
         allow_methods=["GET"],
-        allow_headers=[API_KEY_HEADER],
-        expose_headers=[CONTINUE_HEADER],
+        allow_headers=[API_KEY_HEADER, REQUEST_ID_HEADER],
+        expose_headers=[CONTINUE_HEADER, REQUEST_ID_HEADER],
         allow_credentials=False
     )

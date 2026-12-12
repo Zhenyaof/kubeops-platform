@@ -12,6 +12,7 @@ services:
       - 127.0.0.1
       - --port
       - "8000"
+      - --no-access-log
     environment:
       KUBECONFIG: /run/kube/config
       PYTHONDONTWRITEBYTECODE: "1"

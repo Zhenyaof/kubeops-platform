@@ -88,6 +88,7 @@ All settings come from environment variables with the `KUBEOPS_` prefix (`app/co
 | Variable | Default | Description |
 |---|---|---|
 | `KUBEOPS_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
+| `KUBEOPS_LOG_FORMAT` | `json` | `json` (one JSON object per line, for Loki) or `text` (local development) |
 | `KUBEOPS_KUBERNETES_CONNECT_TIMEOUT` | `5` | Seconds to connect to the API server |
 | `KUBEOPS_KUBERNETES_READ_TIMEOUT` | `20` | Seconds to wait for a response |
 | `KUBEOPS_KUBERNETES_RETRIES` | `1` | Retries for failed connections (0 to 5) |
@@ -96,6 +97,28 @@ All settings come from environment variables with the `KUBEOPS_` prefix (`app/co
 | `KUBEOPS_API_KEYS` | empty | Comma separated keys, at least 16 characters each |
 | `KUBEOPS_CORS_ORIGINS` | empty | Comma separated browser origins, e.g. `https://dashboard.example` |
 | `KUBEOPS_PROJECT_NAME`, `KUBEOPS_VERSION` | | Shown in the OpenAPI docs |
+
+## Logging
+
+Application logs are written to stdout as one JSON object per line, so Alloy and Loki can parse every field:
+
+```json
+{"timestamp": "2026-12-12T19:09:15.288+00:00", "level": "INFO", "logger": "app.access", "message": "GET /api/v1/cluster/namespaces 503", "method": "GET", "path": "/api/v1/cluster/namespaces", "status": 503, "duration_ms": 1165.7, "client": "10.244.0.1", "request_id": "demo-1"}
+```
+
+- **Request ID:** every request gets an ID, returned in the `X-Request-ID` response header. A client can send its own `X-Request-ID` (letters, digits, `.`, `_`, `-`, at most 128 characters) to follow one request across services. Every log line written while handling the request carries the same `request_id`, including errors and exceptions.
+- **Access log:** one line per request with method, path, status and duration. `/health`, `/ready` and `/metrics` are logged at `DEBUG` only, so probes and Prometheus scrapes don't flood the logs. Uvicorn's own plain-text access log is turned off (`--no-access-log` in the Dockerfile and `compose.yaml`), so every request appears once, in JSON.
+- **Errors:** exceptions include the stack trace in the `exception` field.
+
+Example Loki queries:
+
+```logql
+{namespace="kubeops"} | json | request_id="demo-1"
+{namespace="kubeops"} | json | logger="app.access" | status >= 500
+{namespace="kubeops"} | json | logger="app.access" | duration_ms > 1000
+```
+
+Set `KUBEOPS_LOG_FORMAT=text` for readable logs during local development.
 
 ## Reliability
 
@@ -170,6 +193,7 @@ python -m pytest tests/test_pods.py --no-cov
 | Errors, timeouts, client | `test_errors.py`, `test_reliability.py` |
 | Health and readiness | `test_health.py`, `test_readiness.py` |
 | Security | `test_security.py` |
+| Structured logging and request IDs | `test_request_logging.py` |
 | OpenAPI completeness | `test_openapi.py` |
 | Metrics | `test_metrics.py` |
 | Edge cases (node status, missing fields, config source) | `test_edge_cases.py` |
