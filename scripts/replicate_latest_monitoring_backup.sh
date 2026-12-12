@@ -186,7 +186,7 @@ ssh "${SSH_OPTS[@]}" "$REMOTE_TARGET" \
 
 echo "===== TRANSFER BACKUP OVER SSH ====="
 
-rsync -a --partial --human-readable --protect-args \
+rsync -rt --partial --human-readable --protect-args \
     -e "$SSH_COMMAND" \
     "$BACKUP_DIR/" \
     "${REMOTE_TARGET}:${REMOTE_STAGE}/"
