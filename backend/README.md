@@ -61,7 +61,7 @@ curl -H "X-API-Key: $KUBEOPS_API_KEY" http://127.0.0.1:8000/api/v1/cluster/nodes
  "timestamp": "2026-12-13T10:00:00Z", "window": "20.04s"}
 ```
 
-Values are averages over the `window` ending at `timestamp` (metrics-server refreshes about every 15 seconds). For history and graphs, use Prometheus and Grafana. If metrics-server is not installed or not answering, both endpoints return `503`.
+CPU is the average usage over the `window` ending at `timestamp`. Memory is the working set at the moment the metric was collected, not an average (metrics-server refreshes about every 15 seconds). For history and graphs, use Prometheus and Grafana. If metrics-server is not installed or not answering, both endpoints return `503`.
 
 ### Pagination
 

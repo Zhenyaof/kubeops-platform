@@ -25,8 +25,25 @@ METRICS_UNAVAILABLE = (
 )
 
 
+def metrics_responses():
+    # Same errors as other endpoints, but 503 also covers metrics-server
+    responses = error_responses(*CLUSTER_ERRORS)
+    responses[503] = {
+        **responses[503],
+        "description": (
+            "metrics-server is not installed or not answering, or the "
+            "cluster is unreachable"
+        ),
+        "content": {
+            "application/json": {"example": {"detail": METRICS_UNAVAILABLE}}
+        }
+    }
+
+    return responses
+
+
 def to_millicores(quantity):
-    # "250m" -> 250, "2" -> 2000, "123456n" -> 0
+    # "250m" -> 250, "2" -> 2000, "123456789n" (nanocores) -> 123
     if not quantity:
         return 0
 
@@ -97,7 +114,7 @@ def to_pod_metrics(item):
     "/metrics/pods",
     response_model=list[PodMetricsResponse],
     summary="Pod CPU and memory usage",
-    responses=error_responses(*CLUSTER_ERRORS)
+    responses=metrics_responses()
 )
 def get_pod_metrics(namespace: NamespaceQuery = None):
     """Current CPU (millicores) and memory (bytes) usage of every Pod and
@@ -116,7 +133,7 @@ def get_pod_metrics(namespace: NamespaceQuery = None):
     "/metrics/nodes",
     response_model=list[NodeMetricsResponse],
     summary="Node CPU and memory usage",
-    responses=error_responses(*CLUSTER_ERRORS)
+    responses=metrics_responses()
 )
 def get_node_metrics():
     """Current CPU and memory usage of every Node, and the percentage of

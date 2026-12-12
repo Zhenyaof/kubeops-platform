@@ -290,3 +290,15 @@ def test_custom_objects_api_uses_shared_client(monkeypatch):
         assert custom.api_client is core.api_client
     finally:
         kubernetes_service.get_api_client.cache_clear()
+
+
+@pytest.mark.parametrize("url", [PODS_URL, NODES_URL])
+def test_openapi_documents_metrics_503(url):
+    responses = client.get("/openapi.json").json()["paths"][url]["get"]["responses"]
+
+    assert "503" in responses
+    assert "metrics-server" in responses["503"]["description"]
+    example = responses["503"]["content"]["application/json"]["example"]
+    assert example == {
+        "detail": "Metrics API is not available. Is metrics-server installed and running?"
+    }
