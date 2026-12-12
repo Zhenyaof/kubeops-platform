@@ -107,7 +107,7 @@ Application logs are written to stdout as one JSON object per line, so Alloy and
 ```
 
 - **Request ID:** every request gets an ID, returned in the `X-Request-ID` response header. A client can send its own `X-Request-ID` (letters, digits, `.`, `_`, `-`, at most 128 characters) to follow one request across services. Every log line written while handling the request carries the same `request_id`, including errors and exceptions.
-- **Access log:** one line per request with method, path, status and duration. `/health`, `/ready` and `/metrics` are logged at `DEBUG` only, so probes and Prometheus scrapes don't flood the logs.
+- **Access log:** one line per request with method, path, status and duration. `/health`, `/ready` and `/metrics` are logged at `DEBUG` only, so probes and Prometheus scrapes don't flood the logs. Uvicorn's own plain-text access log is turned off (`--no-access-log` in the Dockerfile and `compose.yaml`), so every request appears once, in JSON.
 - **Errors:** exceptions include the stack trace in the `exception` field.
 
 Example Loki queries:
