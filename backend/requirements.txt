@@ -3,5 +3,6 @@ uvicorn[standard]==0.54.0
 kubernetes==37.0.3
 httpx2==2.16.2
 pytest==9.2.0
+pytest-cov==7.1.0
 prometheus-fastapi-instrumentator==8.1.0
 pydantic-settings==2.16.4
