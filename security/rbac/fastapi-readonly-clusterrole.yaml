@@ -24,3 +24,10 @@ rules:
     resources:
       - deployments
     verbs: ["get", "list"]
+
+  # Metrics Server: read-only CPU and memory metrics
+  - apiGroups: ["metrics.k8s.io"]
+    resources:
+      - pods
+      - nodes
+    verbs: ["get", "list"]
