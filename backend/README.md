@@ -146,7 +146,7 @@ Kubernetes Secret values must never be exposed through API responses.
 
 ```bash
 cd backend
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # app + test tools
 uvicorn app.main:app --reload
 python -m pytest tests/ -v
 ```
