@@ -177,3 +177,55 @@ deployments.
 Disable the schedule with:
 
     sudo systemctl disable --now kubeops-monitoring-backup.timer
+
+## Isolated monitoring PVC restore drill
+
+The restore drill uses a dedicated namespace named
+`monitoring-restore-drill`, with four new local-path PVCs matching the sizes
+of the original monitoring claims.
+
+Run the drill with:
+
+    ./scripts/run_monitoring_restore_drill.sh
+
+An optional argument can specify another backup directory.
+
+The restore Job mounts the backup directory read-only and extracts the four
+archives into the replacement PVCs. It checks that each restored directory
+contains files and verifies the Grafana database and Alertmanager state files.
+
+The script records the original monitoring PVC-to-volume mapping and
+Deployment replica counts, then compares them after the drill. It does not
+scale down or modify the original monitoring Deployments or PVCs.
+
+The test namespace and its PVCs are retained for inspection. To remove only
+the isolated test resources after reviewing the results:
+
+    kubectl delete namespace monitoring-restore-drill
+
+This deletes the test PVCs and their local-path volumes. Do not run that
+cleanup command until the restore results have been reviewed.
+
+This drill verifies archive extraction and restored file presence on
+replacement PVCs. It does not yet verify that each restored dataset can be
+opened by a separately launched Prometheus, Grafana, Loki, or Alertmanager
+instance.
+
+
+## Restore drill execution results — December 12, 2026
+
+The isolated restore drill successfully extracted all four monitoring archives into replacement PVCs.
+
+| Component | Files restored | Data size |
+|---|---:|---:|
+| Prometheus | 69 | 89.0 MB |
+| Grafana | 1 | 1.3 MB |
+| Loki | 475 | 7.5 MB |
+| Alertmanager | 4 | 4.0 KB |
+
+Grafana grafana.db and Alertmanager nflog and silences checks passed.
+The restore container exited with code 0. All four replacement PVCs reached Bound, and all four original monitoring PVCs remained Bound.
+
+The initial Job had a 900-second active deadline. Storage provisioning delays caused the Job controller to record DeadlineExceeded before the restore Pod ran successfully. The reusable template now uses a 3600-second active deadline and a 65-minute wait.
+
+This test verifies archive extraction and file presence on replacement PVCs, not application-level startup.
