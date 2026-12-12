@@ -16,9 +16,10 @@ from app.api.routes.events import router as events_router
 from app.api.responses import error_responses
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
+from app.core.request_logging import add_request_logging, configure_logging
 from app.core.security import add_cors, require_api_key
 
-logging.getLogger("app").setLevel(settings.log_level)
+configure_logging(settings.log_level, settings.log_format)
 logger = logging.getLogger("app.main")
 
 OPENAPI_TAGS = [
@@ -42,6 +43,8 @@ app = FastAPI(
 
 register_exception_handlers(app)
 add_cors(app, settings)
+# Added last, so it runs first and every log line of a request has its ID
+add_request_logging(app)
 
 if not settings.auth_enabled:
     logger.warning(
