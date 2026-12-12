@@ -90,6 +90,8 @@ def test_probes_and_metrics_stay_open(auth_enabled, cluster, path):
     "/api/v1/cluster/deployments",
     "/api/v1/cluster/namespaces",
     "/api/v1/cluster/events",
+    "/api/v1/cluster/metrics/pods",
+    "/api/v1/cluster/metrics/nodes",
 ])
 def test_every_cluster_endpoint_is_protected(auth_enabled, path):
     response = client.get(path)
