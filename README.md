@@ -1,8 +1,10 @@
 # KubeOps Platform
 
-**A Kubernetes cluster management, observability, reliability, and security platform built with FastAPI, Kubernetes, Prometheus, Grafana, Loki, and Argo CD.**
+**A Kubernetes cluster management, observability, reliability, security, and disaster recovery platform built with FastAPI, Kubernetes, Prometheus, Grafana, Loki, and Argo CD.**
 
-KubeOps provides Kubernetes resource visibility, operational diagnostics, centralized monitoring and logging, workload autoscaling, API security, and GitOps-based deployment management. The project combines backend engineering and DevOps practices to build a maintainable Kubernetes operations platform.
+KubeOps combines backend engineering and DevOps practices to provide Kubernetes resource visibility, operational diagnostics, centralized monitoring and logging, workload autoscaling, API security, GitOps-based deployment management, and automated backup and recovery workflows.
+
+> **Project status:** Stages 1 and 2 are complete. Stage 3 implementation has been merged, including scheduled monitoring backups, an isolated PVC restore drill, and SSH/rsync off-host replication tooling. Live off-host replication and application-level restore validation remain pending.
 
 ---
 
@@ -12,60 +14,76 @@ KubeOps provides Kubernetes resource visibility, operational diagnostics, centra
 flowchart TD
     Git[GitHub Repository] --> Argo[Argo CD]
     Argo --> K8s[Kubernetes Cluster]
+
     K8s --> API[FastAPI Backend]
     API --> KAPI[Kubernetes API]
+
     K8s --> Prom[Prometheus]
     K8s --> KSM[kube-state-metrics]
     K8s --> Node[Node Exporter]
     K8s --> Blackbox[Blackbox Exporter]
+
     K8s --> Alloy[Grafana Alloy]
     Alloy --> Loki[Loki]
+
     KSM --> Prom
     Node --> Prom
     Blackbox --> Prom
+    API --> Prom
+
     Prom --> Grafana[Grafana]
     Loki --> Grafana
     Prom --> Alert[Alertmanager]
+
     HPA[Horizontal Pod Autoscaler] --> API
+
+    Backup[Monitoring Backup Automation] --> PVC[Monitoring PVCs]
+    PVC --> Restore[Isolated Restore Drill]
+    Backup --> Replication[SSH / rsync Replication]
+    Replication --> Remote[Remote Backup Server]
 ```
 
 ## Key Features
 
-### Kubernetes Management Backend
+### 1. Kubernetes Management Backend
 
 The FastAPI backend provides read-only operational access to Kubernetes resources:
 
 - Pod, Node, Service, Deployment, and Namespace visibility.
 - Pod details, container status, restart counts, and diagnostics.
 - Container log retrieval and Kubernetes Events.
-- Dedicated ServiceAccount and least-privilege RBAC.
+- Dedicated Kubernetes ServiceAccount.
+- Least-privilege RBAC configuration.
 - Shared Kubernetes API client with configurable timeouts and retries.
 - Consistent JSON error responses.
 
-### Backend Reliability and API Design
+### 2. Backend Reliability and API Design
 
+- Shared Kubernetes API client initialization and connection handling.
 - Configurable Kubernetes API connection and read timeouts.
-- Shared Kubernetes API client initialization.
 - Retry handling for failed connection attempts.
 - Separate liveness (`/health`) and readiness (`/ready`) endpoints.
-- Readiness checks Kubernetes API connectivity; liveness does not depend on it.
+- Readiness checks Kubernetes API connectivity.
 - HTTP 504 for API timeouts and HTTP 503 for unavailable cluster connections.
 - Shared OpenAPI error schemas, descriptions, and examples.
 - Pagination for Pods, Services, Deployments, Nodes, and Namespaces.
 - Continuation tokens returned in the `X-Continue-Token` response header.
 - Expired Kubernetes continuation tokens handled with HTTP 410.
 
-### API Security
+### 3. API Security
 
-- Optional `X-API-Key` authentication for `/api/v1/cluster/*` endpoints.
+- Optional `X-API-Key` authentication for cluster API endpoints.
 - Constant-time API-key comparison.
 - API key length validation and configurable multiple keys.
 - Configuration through `KUBEOPS_*` environment variables.
 - Kubernetes Secret-based API-key injection.
-- Configurable CORS origins, with GET-only browser access.
-- `/health`, `/ready`, and `/metrics` remain public for probes and monitoring.
+- Configurable CORS origins.
+- GET-only browser access.
+- Public health, readiness, and metrics endpoints for monitoring.
 
-See [backend/README.md](backend/README.md) for endpoint details, configuration, pagination, authentication, and RBAC requirements.
+See [backend/README.md](backend/README.md) for API details, configuration, authentication, pagination, and RBAC requirements.
+
+---
 
 ## Monitoring and Observability
 
@@ -84,11 +102,15 @@ The monitoring stack is maintained under `deploy/monitoring`.
 
 ### FastAPI Metrics
 
-The backend exposes `/metrics` using `prometheus-fastapi-instrumentator`. Prometheus collects HTTP request metrics and Python process metrics. A Kubernetes pod scrape discovers the backend metrics endpoint.
+The backend exposes `/metrics` using `prometheus-fastapi-instrumentator`.
+
+Prometheus collects HTTP request metrics and Python process metrics. A Kubernetes pod scrape discovers the backend metrics endpoint.
 
 ### Synthetic Availability Monitoring
 
-Blackbox Exporter probes the backend `/health` endpoint. Prometheus records `probe_success` to track application availability independently of application metrics.
+Blackbox Exporter probes the backend `/health` endpoint.
+
+Prometheus records `probe_success` to track application availability independently of application metrics.
 
 ### Grafana Dashboards
 
@@ -100,20 +122,22 @@ The platform includes dashboards for:
 
 ### Centralized Logging
 
-Grafana Alloy collects container logs and forwards them to Loki. LogQL queries are available through Grafana for application and infrastructure troubleshooting.
+Grafana Alloy collects container logs and forwards them to Loki.
+
+LogQL queries are available through Grafana for application and infrastructure troubleshooting.
 
 ### Alerting
 
-Prometheus rule files contain 26 rules:
+Prometheus rule files cover:
 
-| Rule group | Rules |
-|---|---:|
-| Autoscaling | 5 |
-| Node health | 5 |
-| Service Level Objectives | 16 |
-| **Total** | **26** |
+- Autoscaling and HPA conditions.
+- Node health and resource utilization.
+- API availability and reliability.
+- SLO and error-budget burn-rate monitoring.
 
-Prometheus rules are validated with `promtool`.
+Prometheus rules are validated using `promtool`.
+
+---
 
 ## Kubernetes Autoscaling
 
@@ -135,7 +159,16 @@ The FastAPI backend uses Kubernetes Horizontal Pod Autoscaler (`autoscaling/v2`)
 
 ### Autoscaling Observability
 
-Prometheus monitors HPA conditions, replica availability, desired versus available replicas, maximum replica utilization, and missing HPA metrics. A dedicated Grafana dashboard visualizes CPU utilization, replicas, HPA conditions, and scaling capacity.
+Prometheus monitors:
+
+- HPA conditions.
+- Current and desired replicas.
+- Available replicas.
+- CPU utilization.
+- Maximum replica utilization.
+- Missing HPA metrics.
+
+A dedicated Grafana dashboard visualizes CPU utilization, replicas, HPA conditions, and scaling capacity.
 
 ### HPA Integration Testing
 
@@ -146,11 +179,23 @@ The repository includes an automated live integration test:
 ./scripts/test_hpa_autoscaling.sh --run
 ```
 
-The live test generates bounded CPU load, observes scale-up, removes the load, and verifies automatic scale-down. A previously verified scaling progression was `1 → 2 → 3 → 2 → 1`.
+The live test generates bounded CPU load, observes scale-up, removes the load, and verifies automatic scale-down.
+
+A previously verified scaling progression was:
+
+`1 → 2 → 3 → 2 → 1`
+
+---
 
 ## Metrics Server
 
-Metrics Server provides resource utilization metrics required by Kubernetes autoscaling. The deployment includes Metrics Server v0.9.1, Kubernetes Metrics API integration, and kubelet serving-certificate validation using a trusted Kubernetes CA.
+Metrics Server provides resource utilization metrics required by Kubernetes autoscaling.
+
+The deployment includes:
+
+- Metrics Server v0.9.1.
+- Kubernetes Metrics API integration.
+- Kubelet serving-certificate validation using a trusted Kubernetes CA.
 
 Useful commands:
 
@@ -160,11 +205,15 @@ kubectl top nodes
 kubectl top pods -A
 ```
 
+---
+
 ## Security Hardening
 
 ### RBAC Least Privilege
 
-The backend uses the `fastapi-sa` ServiceAccount and the `fastapi-cluster-reader` ClusterRole:
+The backend uses the `fastapi-sa` ServiceAccount and the `fastapi-cluster-reader` ClusterRole.
+
+Permissions include:
 
 - `get` and `list` on Pods, Services, Namespaces, Nodes, Events, and Deployments.
 - `get` on Pod logs.
@@ -178,7 +227,11 @@ RBAC manifests are maintained under `security/rbac/`.
 
 ### Pod Security Admission
 
-The `kubeops` namespace uses Kubernetes Pod Security Standards in **Audit** and **Warn** modes with policy version `v1.37` and the `restricted` profile. Enforcement is not enabled. The policy is scoped to `kubeops`; it does not change `monitoring` or `redis-lab`.
+The `kubeops` namespace uses Kubernetes Pod Security Standards in **Audit** and **Warn** modes with policy version `v1.37` and the `restricted` profile.
+
+Enforcement is not enabled.
+
+The policy is scoped to `kubeops`; it does not change `monitoring` or `redis-lab`.
 
 ### Container Security
 
@@ -194,7 +247,15 @@ The backend container is configured with:
 
 ### API Authentication and Secrets
 
-When enabled, cluster API endpoints require the `X-API-Key` header. The Kubernetes deployment enables authentication with `KUBEOPS_AUTH_ENABLED=true` and obtains `KUBEOPS_API_KEYS` from the Kubernetes Secret `kubeops-api-keys`. API key values must not be committed to Git.
+When enabled, cluster API endpoints require the `X-API-Key` header.
+
+The Kubernetes deployment enables authentication with:
+
+`KUBEOPS_AUTH_ENABLED=true`
+
+The `KUBEOPS_API_KEYS` value is obtained from the Kubernetes Secret `kubeops-api-keys`.
+
+API key values must never be committed to Git.
 
 ### Dependency and Image Scanning
 
@@ -203,13 +264,17 @@ GitHub Actions runs:
 - `pip-audit` against the pinned Python dependencies in `backend/requirements.txt`.
 - Trivy against the locally built backend container image.
 
-The Trivy job fails on fixable HIGH and CRITICAL OS/library vulnerabilities. Pull requests are scanned without publishing images; pushes to `main` publish to GHCR only after the security checks succeed.
+The Trivy workflow checks HIGH and CRITICAL vulnerabilities. Pull requests are scanned without publishing images; pushes to `main` publish to GHCR after the required security checks succeed.
 
-See [docs/security-hardening.md](docs/security-hardening.md) for the controls and follow-up items.
+See [docs/security-hardening.md](docs/security-hardening.md) for security controls and follow-up items.
+
+---
 
 ## Backend API
 
-Local development URL: `http://127.0.0.1:8000`
+Local development URL:
+
+`http://127.0.0.1:8000`
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -232,7 +297,9 @@ Cluster endpoints require an API key when authentication is enabled:
 X-API-Key: <your-api-key>
 ```
 
-For detailed parameters, response schemas, configuration, and authentication instructions, see [backend/README.md](backend/README.md).
+For detailed endpoint parameters, response schemas, configuration, and authentication instructions, see [backend/README.md](backend/README.md).
+
+---
 
 ## CI/CD and GitOps
 
@@ -246,7 +313,15 @@ The repository includes three main workflows:
 | `validation.yml` | Kubernetes manifests, autoscaling, and monitoring validation |
 | `publish-image.yml` | Dependency auditing, Trivy image scanning, and GHCR publishing |
 
-The workflows cover backend tests with pytest, Kubernetes manifest validation, autoscaling validation, Prometheus rule validation, Python dependency auditing, container vulnerability scanning, and backend image publishing.
+The workflows cover:
+
+- Backend tests with pytest.
+- Kubernetes manifest validation.
+- Autoscaling configuration validation.
+- Prometheus rule validation.
+- Python dependency auditing.
+- Container vulnerability scanning.
+- Backend image publishing.
 
 ### GitHub Container Registry
 
@@ -267,9 +342,177 @@ KubeOps uses separate Argo CD Applications:
 | `kubeops-app` | `deploy/kubernetes` |
 | `monitoring-app` | `deploy/monitoring` |
 
-Both applications are managed through GitOps. Synchronization safety options include `Prune=false` and `Delete=false`.
+Both applications are managed through GitOps.
+
+Synchronization safety options include `Prune=false` and `Delete=false`.
 
 Application manifests are maintained under `infrastructure/argocd/`.
+
+---
+
+## Backup and Disaster Recovery
+
+KubeOps includes monitoring data backup automation, integrity verification, isolated restore testing, and an SSH/rsync-based off-host replication workflow.
+
+### Local Monitoring Backups
+
+The backup workflow covers four persistent monitoring components:
+
+| Component | PVC | Requested capacity |
+|---|---|---:|
+| Prometheus | `prometheus-data` | 5 GiB |
+| Grafana | `grafana-data` | 5 GiB |
+| Loki | `loki-data` | 2 GiB |
+| Alertmanager | `alertmanager-data` | 1 GiB |
+
+Key tooling:
+
+| File | Purpose |
+|---|---|
+| `scripts/backup_monitoring.sh` | Creates consistent offline PVC archives and restores original Deployment replica counts |
+| `scripts/verify_monitoring_backup.sh` | Verifies SHA256 checksums and tests archive extraction |
+| `scripts/run_scheduled_backup.sh` | Mounts/checks the VMware shared folder and runs backups non-interactively |
+| `deploy/systemd/kubeops-monitoring-backup.service` | Systemd backup service |
+| `deploy/systemd/kubeops-monitoring-backup.timer` | Daily backup schedule |
+
+The automated local backup workflow includes:
+
+- Daily scheduling at 02:30 VM local time.
+- Up to 10 minutes of randomized execution delay.
+- SHA256 checksum generation and verification.
+- Automated 14-day retention.
+- Recovery of original monitoring Deployment replica counts.
+- Logging through systemd journal.
+
+Useful commands:
+
+```bash
+# Check the next scheduled backup
+systemctl list-timers kubeops-monitoring-backup.timer
+
+# Review backup logs
+sudo journalctl -u kubeops-monitoring-backup.service
+
+# Run a manual backup
+sudo systemctl start kubeops-monitoring-backup.service
+
+# Disable the schedule
+sudo systemctl disable --now kubeops-monitoring-backup.timer
+```
+
+The default backup destination is:
+
+`/mnt/hgfs/KubeOpsBackups`
+
+**Storage limitation:** The VMware Shared Folder is on the same physical host as the VM. It protects against some VM-level failures, but it does not independently protect against physical host failure.
+
+### Restore Drill
+
+The restore drill uses a dedicated namespace:
+
+`monitoring-restore-drill`
+
+Four replacement PVCs are created, matching the capacity of the original monitoring claims.
+
+The backup directory is mounted read-only, and the archives are extracted into the new volumes.
+
+Run the drill with:
+
+```bash
+./scripts/run_monitoring_restore_drill.sh
+```
+
+The tested restore completed successfully:
+
+| Component | Files restored | Reported data size |
+|---|---:|---:|
+| Prometheus | 69 | 89.0 MB |
+| Grafana | 1 | 1.3 MB |
+| Loki | 475 | 7.5 MB |
+| Alertmanager | 4 | 4.0 KB |
+
+Additional validation confirmed:
+
+- Grafana `grafana.db` exists.
+- Alertmanager `nflog` exists.
+- Alertmanager `silences` exists.
+- Restore container exited with code `0`.
+- All four replacement PVCs reached `Bound`.
+- Original monitoring PVCs remained `Bound`.
+- Original monitoring Deployment replica counts remained unchanged.
+
+#### Restore Job Deadline Observation
+
+The initial restore Job used a 900-second active deadline.
+
+Storage provisioning was delayed because the local-path provisioner's helper Pods attempted to pull an untagged BusyBox image from Docker Hub and received HTTP 403 responses.
+
+The helper image was subsequently pinned in the live local-path provisioner ConfigMap to the locally available `busybox:1.36` image.
+
+The restore Pod later ran successfully and extracted all four datasets, but the Job controller had already recorded `DeadlineExceeded`.
+
+The reusable Job template now has a 3600-second active deadline, and the restore script waits up to 65 minutes.
+
+**Restore validation limitation:** This drill verifies archive extraction and restored file presence on replacement PVCs. It does not yet verify that separately launched Prometheus, Grafana, Loki, and Alertmanager instances can all start successfully using the restored datasets.
+
+The isolated test namespace and PVCs are retained for inspection.
+
+After reviewing the results, test resources can be removed with:
+
+```bash
+kubectl delete namespace monitoring-restore-drill
+```
+
+This deletes only the isolated restore-drill resources and their associated local-path volumes. Do not run this cleanup until the results have been reviewed.
+
+### Off-host Backup Replication
+
+The project includes an SSH/rsync-based off-host replication workflow.
+
+Main implementation:
+
+`scripts/replicate_latest_monitoring_backup.sh`
+
+Configuration template:
+
+`deploy/disaster-recovery/backup-replication.env.example`
+
+The workflow provides:
+
+- SSH-encrypted transfer.
+- Local SHA256 verification before transfer.
+- Remote staging directory.
+- Remote SHA256 verification.
+- Final directory promotion after successful verification.
+- Configurable remote retention, defaulting to 30 days.
+- Replication after a successful local backup through systemd `ExecStartPost`.
+- Preservation of local backups when remote replication fails.
+
+The integration is intentionally inactive until the following are configured:
+
+1. A separate Linux backup destination.
+2. A dedicated SSH identity and remote authorized key.
+3. A verified SSH host key.
+4. A root-owned replication configuration file.
+5. `rsync` installed on both systems.
+
+Example manual replication command after configuration:
+
+```bash
+sudo bash scripts/replicate_latest_monitoring_backup.sh
+```
+
+The replication script verifies the local backup, transfers it to the remote staging directory, checks remote checksums, and promotes the completed directory.
+
+Remote retention removes only old directories matching the `kubeops-monitoring-*` pattern.
+
+**Operational status:** Off-host replication is implemented and integrated into the backup service, but a real remote destination and successful remote checksum test are still required before it can be considered operationally verified.
+
+SSH protects data in transit. At-rest encryption must be provided by the remote storage system or filesystem if required.
+
+See [docs/backup-disaster-recovery.md](docs/backup-disaster-recovery.md) for installation, backup, verification, restore, and replication procedures.
+
+---
 
 ## Testing and Validation
 
@@ -281,7 +524,15 @@ pip install -r requirements.txt
 python -m pytest tests/ -v
 ```
 
-Backend tests cover Kubernetes API reliability and timeouts, readiness and health checks, OpenAPI completeness, pagination, API-key authentication, CORS behavior, and configuration validation.
+Backend tests cover:
+
+- Kubernetes API reliability and timeouts.
+- Readiness and health checks.
+- OpenAPI completeness.
+- Pagination.
+- API-key authentication.
+- CORS behavior.
+- Configuration validation.
 
 ### Kubernetes Manifest Validation
 
@@ -319,6 +570,17 @@ python3 -m unittest discover \
 
 The live HPA integration test requires access to the Kubernetes lab cluster and is not run on standard GitHub-hosted runners.
 
+### Backup Verification
+
+```bash
+./scripts/verify_monitoring_backup.sh \
+  /mnt/hgfs/KubeOpsBackups/monitoring-pvc-data-20261211T155852Z
+```
+
+The verification script checks backup checksums and archive extraction without modifying Kubernetes resources or original PVCs.
+
+---
+
 ## Documentation
 
 | Document | Description |
@@ -327,8 +589,11 @@ The live HPA integration test requires access to the Kubernetes lab cluster and 
 | [docs/kubernetes-reliability.md](docs/kubernetes-reliability.md) | Monitoring, SLOs, alerting, and reliability |
 | [docs/stage-1-integration-e2e.md](docs/stage-1-integration-e2e.md) | Integration and E2E results |
 | [docs/security-hardening.md](docs/security-hardening.md) | Security architecture and hardening controls |
+| [docs/backup-disaster-recovery.md](docs/backup-disaster-recovery.md) | Monitoring backups, restore drills, and off-host replication |
 | [docs/local-image-gitops-deployment.md](docs/local-image-gitops-deployment.md) | Local image deployment through GitOps |
 | [docs/argocd-hpa-gitops-recovery.md](docs/argocd-hpa-gitops-recovery.md) | Argo CD and HPA recovery procedures |
+
+---
 
 ## Project Structure
 
@@ -345,18 +610,28 @@ kubeops-platform/
 │   └── requirements.txt
 ├── deploy/
 │   ├── kubernetes/
-│   └── monitoring/
+│   ├── monitoring/
+│   ├── disaster-recovery/
+│   │   └── restore-drill/
+│   └── systemd/
 ├── infrastructure/
 │   └── argocd/
 ├── security/
 │   └── rbac/
 ├── scripts/
 │   ├── tests/
+│   ├── backup_monitoring.sh
+│   ├── verify_monitoring_backup.sh
+│   ├── run_scheduled_backup.sh
+│   ├── run_monitoring_restore_drill.sh
+│   ├── replicate_latest_monitoring_backup.sh
 │   └── validation and integration scripts
 ├── docs/
 └── .github/
     └── workflows/
 ```
+
+---
 
 ## Project Roadmap
 
@@ -382,19 +657,39 @@ kubeops-platform/
 
 ### Stage 3 — Backup and Disaster Recovery
 
-- [ ] Kubernetes configuration and manifest backup.
-- [ ] Persistent monitoring data backup.
-- [ ] Backup scheduling and retention.
-- [ ] Restore procedures.
-- [ ] Disaster recovery testing.
+- [x] Consistent backups of the four monitoring PVCs.
+- [x] SHA256 checksum generation and archive verification.
+- [x] Daily systemd backup scheduling.
+- [x] Automated 14-day local retention.
+- [x] Isolated restore drill using four replacement PVCs.
+- [x] SSH/rsync off-host replication implementation.
+- [ ] Configure a separate remote Linux destination and complete a live replication test.
+- [ ] Validate application-level startup from restored datasets.
 
-### Stage 4 — Final Release
+### Stage 4 — Final Integration and Release
 
-- [ ] Final platform-wide validation.
-- [ ] Operational and deployment documentation.
-- [ ] Architecture and workflow review.
-- [ ] Project demonstration and release preparation.
+- [ ] Review remaining FastAPI backend development and integration.
+- [ ] Complete final platform-wide validation.
+- [ ] Complete application-level disaster recovery validation.
+- [ ] Configure and test a separate off-host backup destination.
+- [ ] Finalize architecture diagrams and operational documentation.
+- [ ] Prepare project demonstration.
+- [ ] Complete release checklist and publish a project release.
 
 ---
 
-**KubeOps Platform** — Kubernetes visibility, observability, reliability, security, and operational management.
+## Project Goals
+
+KubeOps Platform aims to demonstrate practical platform engineering capabilities across:
+
+- Kubernetes administration and workload management.
+- Backend engineering with FastAPI and Python.
+- Infrastructure automation and containerization.
+- GitOps and CI/CD.
+- Monitoring, observability, and SLO engineering.
+- Kubernetes autoscaling and reliability.
+- Security hardening and least-privilege access.
+- Backup automation and disaster recovery.
+- Operational troubleshooting and documentation.
+
+**KubeOps Platform — Kubernetes visibility, observability, reliability, security, and operational management.**
