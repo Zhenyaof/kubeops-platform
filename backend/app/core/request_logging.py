@@ -9,13 +9,15 @@ from datetime import datetime, timezone
 
 from fastapi import FastAPI, Request
 
+from app.core.errors import handle_unexpected_error
+
 
 logger = logging.getLogger("app.access")
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
 # A client may send its own request ID, as long as it is short and safe to log
-VALID_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
 # Probes and Prometheus call these every few seconds, so their access logs
 # are only written at DEBUG level
@@ -79,7 +81,8 @@ def configure_logging(level: str, log_format: str):
 def get_request_id(request: Request):
     incoming = request.headers.get(REQUEST_ID_HEADER)
 
-    if incoming and VALID_REQUEST_ID.match(incoming):
+    # fullmatch: the whole value must match, e.g. no trailing newline
+    if incoming and VALID_REQUEST_ID.fullmatch(incoming):
         return incoming
 
     return uuid.uuid4().hex
@@ -94,7 +97,13 @@ def add_request_logging(app: FastAPI):
         status = 500
 
         try:
-            response = await call_next(request)
+            try:
+                response = await call_next(request)
+            except Exception as exc:
+                # Handle unexpected errors here, while the request ID is still
+                # set, so the exception log and the 500 response both carry it
+                response = await handle_unexpected_error(request, exc)
+
             status = response.status_code
             response.headers[REQUEST_ID_HEADER] = request_id
             return response

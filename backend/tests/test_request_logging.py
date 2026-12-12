@@ -1,3 +1,4 @@
+import io
 import json
 import logging
 import re
@@ -14,6 +15,7 @@ from app.core.request_logging import (
     JsonFormatter,
     RequestIdFilter,
     configure_logging,
+    get_request_id,
     request_id_var,
 )
 
@@ -240,3 +242,74 @@ def test_text_format_includes_request_id():
     finally:
         app_logger.handlers = old_handlers
         app_logger.setLevel(old_level)
+
+
+# Unexpected errors (integration: real app, real formatter)
+
+def break_namespaces(cluster):
+    # A Namespace without metadata makes the endpoint crash with AttributeError
+    cluster.list_namespace.return_value = SimpleNamespace(
+        items=[SimpleNamespace(metadata=None, status=None)]
+    )
+
+
+def test_unexpected_500_returns_request_id(cluster):
+    break_namespaces(cluster)
+
+    response = client.get(URL, headers={"X-Request-ID": "crash-1"})
+
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal server error"}
+    assert response.headers["X-Request-ID"] == "crash-1"
+
+
+def test_unexpected_500_gets_generated_request_id(cluster):
+    break_namespaces(cluster)
+
+    response = client.get(URL)
+
+    assert response.status_code == 500
+    assert re.fullmatch(r"[0-9a-f]{32}", response.headers["X-Request-ID"])
+
+
+def test_unexpected_error_writes_json_exception_log(cluster):
+    # Same handler setup as production: JSON formatter + request ID filter
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.addFilter(RequestIdFilter())
+    handler.setFormatter(JsonFormatter())
+
+    app_logger = logging.getLogger("app")
+    old_level = app_logger.level
+    app_logger.addHandler(handler)
+    app_logger.setLevel(logging.INFO)
+
+    try:
+        break_namespaces(cluster)
+        response = client.get(URL)
+    finally:
+        app_logger.removeHandler(handler)
+        app_logger.setLevel(old_level)
+
+    request_id = response.headers["X-Request-ID"]
+    lines = [json.loads(line) for line in stream.getvalue().splitlines()]
+
+    [error] = [line for line in lines if line["level"] == "ERROR"]
+    assert error["logger"] == "app.core.errors"
+    assert error["message"] == f"Unexpected error while handling GET {URL}"
+    assert "AttributeError" in error["exception"]
+    assert error["request_id"] == request_id
+
+    [access] = [line for line in lines if line["logger"] == "app.access"]
+    assert access["status"] == 500
+    assert access["request_id"] == request_id
+
+
+@pytest.mark.parametrize("request_id", [
+    "valid-id\n",        # trailing newline passed the old regex with match()
+    "valid-id\r",
+])
+def test_request_id_must_fully_match(request_id):
+    request = SimpleNamespace(headers={"X-Request-ID": request_id})
+
+    assert get_request_id(request) != request_id
