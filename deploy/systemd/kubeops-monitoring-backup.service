@@ -9,6 +9,7 @@ User=root
 Group=root
 Environment=HOME=/home/kuber
 Environment=KUBECONFIG=/home/kuber/.kube/config
+Environment=KUBEOPS_REPLICATION_CONFIG=/etc/kubeops/backup-replication.env
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=GIT_CONFIG_COUNT=1
 Environment=GIT_CONFIG_KEY_0=safe.directory
@@ -17,4 +18,5 @@ WorkingDirectory=/home/kuber/Desktop/kubeops-platform
 UMask=0022
 Nice=10
 ExecStart=/bin/bash /home/kuber/Desktop/kubeops-platform/scripts/run_scheduled_backup.sh
+ExecStartPost=-/bin/bash /home/kuber/Desktop/kubeops-platform/scripts/replicate_latest_monitoring_backup.sh
 TimeoutStartSec=2h
