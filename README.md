@@ -4,7 +4,7 @@
 
 KubeOps combines backend engineering and DevOps practices to provide Kubernetes resource visibility, operational diagnostics, centralized monitoring and logging, workload autoscaling, API security, GitOps-based deployment management, and automated backup and recovery workflows.
 
-> **Project status:** Stages 1 and 2 are complete. Stage 3 implementation has been merged, including scheduled monitoring backups, an isolated PVC restore drill, and SSH/rsync off-host replication tooling. Live off-host replication and application-level restore validation remain pending.
+> **Project status:** Stages 1 and 2 are complete. Stage 3 backup and disaster-recovery tooling is implemented. Stage 4 core backend integration is merged: Pod and Node resource metrics, structured JSON logging with request IDs, a 95% branch-coverage gate, and Kind-based integration tests in GitHub Actions. Remaining release work includes final platform-wide validation, application-level restore validation, live off-host replication, and release documentation.
 
 ---
 
@@ -52,6 +52,7 @@ The FastAPI backend provides read-only operational access to Kubernetes resource
 - Pod, Node, Service, Deployment, and Namespace visibility.
 - Pod details, container status, restart counts, and diagnostics.
 - Container log retrieval and Kubernetes Events.
+- Pod and Node CPU/memory metrics from the Kubernetes Metrics API, including Node usage percentages against allocatable capacity.
 - Dedicated Kubernetes ServiceAccount.
 - Least-privilege RBAC configuration.
 - Shared Kubernetes API client with configurable timeouts and retries.
@@ -123,6 +124,15 @@ The platform includes dashboards for:
 ### Centralized Logging
 
 Grafana Alloy collects container logs and forwards them to Loki.
+
+Application logs are emitted to stdout as one structured JSON object per line. Each request has an `X-Request-ID`, which is returned in the HTTP response and included in request-scoped log records, including exception records. Uvicorn's duplicate plain-text access logging is disabled.
+
+LogQL can filter application logs by request ID:
+
+```logql
+{namespace="kubeops"} | json | request_id="<request-id>"
+{namespace="kubeops"} | json | logger="app.access" | status >= 500
+```
 
 LogQL queries are available through Grafana for application and infrastructure troubleshooting.
 
@@ -204,6 +214,13 @@ kubectl get apiservice v1beta1.metrics.k8s.io
 kubectl top nodes
 kubectl top pods -A
 ```
+
+The FastAPI backend also exposes:
+
+- `/api/v1/cluster/metrics/pods` — Pod and container CPU/memory usage.
+- `/api/v1/cluster/metrics/nodes` — Node CPU/memory usage and percentages of allocatable capacity.
+
+CPU values are reported in millicores and memory in bytes. These endpoints use the read-only `metrics.k8s.io` API permissions.
 
 ---
 
@@ -311,13 +328,15 @@ The repository includes three main workflows:
 
 | Workflow | Responsibility |
 |---|---|
-| `backend-ci.yml` | Backend tests and Docker image build |
+| `backend-ci.yml` | Backend unit tests, coverage enforcement, Docker image build, and Kind integration tests |
 | `validation.yml` | Kubernetes manifests, autoscaling, and monitoring validation |
 | `publish-image.yml` | Dependency auditing, Trivy image scanning, and GHCR publishing |
 
 The workflows cover:
 
 - Backend tests with pytest.
+- Branch coverage reporting with `pytest-cov`; CI fails below the 95% threshold.
+- Real-cluster backend integration tests using a temporary Kind cluster.
 - Kubernetes manifest validation.
 - Autoscaling configuration validation.
 - Prometheus rule validation.
@@ -526,6 +545,8 @@ pip install -r requirements-dev.txt
 python -m pytest tests/ -v
 ```
 
+Branch coverage is measured with `pytest-cov`, using two-decimal precision. The CI pipeline fails when coverage drops below 95%. Test-only dependencies are kept in `backend/requirements-dev.txt` and are not installed in the production image.
+
 Backend tests cover:
 
 - Kubernetes API reliability and timeouts.
@@ -535,6 +556,35 @@ Backend tests cover:
 - API-key authentication.
 - CORS behavior.
 - Configuration validation.
+
+### Kind Integration Tests
+
+GitHub Actions creates a disposable Kind cluster, deploys the real backend image, applies the backend ServiceAccount and read-only RBAC, installs Metrics Server, and runs the real-cluster integration suite.
+
+The integration tests exercise Kubernetes resource endpoints, authentication, Pod details and logs, Events, pagination, and Pod/Node resource metrics.
+
+To run the suite manually, first deploy the backend with authentication enabled in a disposable Kind cluster, install Metrics Server, and start port-forwarding:
+
+```bash
+kubectl -n kubeops port-forward svc/kubeops-backend 8000:8000
+```
+
+In another terminal:
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+
+KUBEOPS_IT_API_URL=http://127.0.0.1:8000 \
+KUBEOPS_IT_API_KEY="<test-api-key>" \
+KUBECONFIG="$HOME/.kube/config" \
+KUBEOPS_IT_EXPECT_METRICS=true \
+python -m pytest integration_tests/ -v --no-cov
+```
+
+The test API key must match the key configured in the backend's Kubernetes Secret. `KUBECONFIG` must point to the disposable test cluster. The suite creates and deletes the dedicated `kubeops-it` namespace, so do not run it against a production cluster.
+
+See [backend/integration_tests/README.md](backend/integration_tests/README.md) for the complete test setup and environment variables.
 
 ### Kubernetes Manifest Validation
 
@@ -608,8 +658,11 @@ kubeops-platform/
 │   │   ├── schemas/
 │   │   └── services/
 │   ├── tests/
+│   ├── integration_tests/
 │   ├── Dockerfile
-│   └── requirements.txt
+│   ├── pyproject.toml
+│   ├── requirements.txt
+│   └── requirements-dev.txt
 ├── deploy/
 │   ├── kubernetes/
 │   ├── monitoring/
@@ -670,13 +723,17 @@ kubeops-platform/
 
 ### Stage 4 — Final Integration and Release
 
-- [ ] Review remaining FastAPI backend development and integration.
-- [ ] Complete final platform-wide validation.
+- [x] Complete the read-only FastAPI backend feature set, including Pod and Node resource metrics.
+- [x] Implement structured JSON logging and request ID tracing for Loki.
+- [x] Enforce a 95% minimum branch-coverage threshold with `pytest-cov`.
+- [x] Integrate real-cluster backend tests into GitHub Actions using Kind.
+- [x] Validate backend authentication and read-only RBAC in the Kind CI environment.
+- [ ] Complete final platform-wide validation on the deployment environment.
 - [ ] Complete application-level disaster recovery validation.
 - [ ] Configure and test a separate off-host backup destination.
-- [ ] Finalize architecture diagrams and operational documentation.
-- [ ] Prepare project demonstration.
-- [ ] Complete release checklist and publish a project release.
+- [ ] Finalize architecture diagrams and release documentation.
+- [ ] Prepare the project demonstration.
+- [ ] Complete the release checklist and publish a project release.
 
 ---
 
