@@ -194,6 +194,8 @@ python -m pytest tests/ -v
 
 Tests mock the Kubernetes API, so they need no cluster and give the same result on every machine.
 
+Integration tests that call a real backend in a real cluster (Kind in CI) live in `integration_tests/`. See [integration_tests/README.md](integration_tests/README.md).
+
 ### Coverage
 
 Every test run also measures branch coverage of `app/` (settings in `pyproject.toml`) and prints the lines that are not covered. The run fails when total coverage drops below **95%**, so CI catches new code without tests. Current coverage is about 99%.
