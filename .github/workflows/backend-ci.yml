@@ -94,9 +94,16 @@ jobs:
 
       - name: Load backend and test images into Kind
         run: |
-          docker pull busybox:1.36
-          kind load docker-image kubeops-backend:kind-ci --name kubeops-ci
-          kind load docker-image busybox:1.36 --name kubeops-ci
+          docker pull --platform linux/amd64 busybox:1.36
+
+          docker image save --platform linux/amd64 \
+            --output /tmp/kubeops-backend.tar kubeops-backend:kind-ci
+
+          docker image save --platform linux/amd64 \
+            --output /tmp/busybox.tar busybox:1.36
+
+          kind load image-archive /tmp/kubeops-backend.tar --name kubeops-ci
+          kind load image-archive /tmp/busybox.tar --name kubeops-ci
 
       - name: Install Metrics Server for Kind
         run: |
