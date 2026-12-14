@@ -264,19 +264,25 @@ All four application tests used replacement PVCs in
 `monitoring-restore-drill`. No production monitoring PVC or workload was
 modified.
 
-## Off-host backup replication
+## Secondary-VM backup replication and off-host considerations
 
-Completed automated monitoring backups can be replicated to a separate Linux
-server over SSH using rsync. SSH encrypts the transfer in transit. The remote
-server must have SSH access and rsync installed.
+Monitoring backups are transferred to a Linux destination over SSH using
+rsync. SSH encrypts the transfer in transit.
+
+The currently configured destination is a separate VMware guest on the same
+physical Windows host. This provides VM-level redundancy, but it is not true
+off-host protection. Replication to an independent physical host remains a
+future improvement.
 
 Replication is connected to the local backup service using ExecStartPost.
 It runs only after the local backup command succeeds. Replication failures are
 logged but do not mark a successful local backup as failed and do not delete
 the local backup.
 
-The integration is intentionally inactive until a remote configuration file
-and verified SSH host key are installed.
+The integration is configured on the KubeOps VM. The dedicated SSH identity,
+verified host key, and root-owned mode-0600 remote configuration are installed.
+Actual server addresses and private credentials are intentionally excluded
+from Git.
 
 ### Prepare SSH access
 
@@ -329,8 +335,28 @@ checksums, transfers it into a remote staging directory, verifies the remote
 checksums, and then renames it to its final backup directory.
 
 Remote retention removes only old directories matching the
-`kubeops-monitoring-*` naming pattern. The default retention is 30 days.
+`kubeops-monitoring-*` naming pattern. The configured retention is 30 days.
 Local backups are not removed by replication.
+
+### Initial replication results — December 14, 2026
+
+The two existing December 11 backup sets were transferred to the secondary
+VM using rsync over SSH, without stopping production monitoring workloads:
+
+- `20261211T155031Z` — Kubernetes configuration and Git backup.
+- `monitoring-pvc-data-20261211T155852Z` — four monitoring PVC archives
+  and their PV/PVC definitions.
+
+All 14 SHA-256 manifest entries passed verification on the remote destination.
+The original local backup directories were preserved.
+
+These older backups were transferred separately because they predate the
+combined `kubeops-monitoring-*` backup format expected by the replication script.
+
+The installed systemd service includes the replication `ExecStartPost` hook,
+and the daily timer is enabled and active. The first automated backup and
+replication execution is still pending verification. The next scheduled run
+at the time of configuration was December 15, 2026 at 02:33:54 (+03:30).
 
 The backup service invokes replication automatically after a successful
 local backup. Update the installed systemd unit after deploying this change:
