@@ -4,7 +4,7 @@
 
 KubeOps combines backend engineering and DevOps practices to provide Kubernetes resource visibility, operational diagnostics, centralized monitoring and logging, workload autoscaling, API security, GitOps-based deployment management, and automated backup and recovery workflows.
 
-> **Project status:** Stages 1 and 2 are complete. Stage 3 backup and disaster-recovery tooling is implemented. Stage 4 core backend integration is merged: Pod and Node resource metrics, structured JSON logging with request IDs, a 95% branch-coverage gate, and Kind-based integration tests in GitHub Actions. Remaining release work includes final platform-wide validation, application-level restore validation, live off-host replication, and release documentation.
+> **Project status:** Stages 1 and 2 are complete. Stage 3 backup and disaster-recovery tooling is implemented. Stage 4 core backend integration is merged: Pod and Node resource metrics, structured JSON logging with request IDs, a 95% branch-coverage gate, and Kind-based integration tests in GitHub Actions. Application-level restore validation is complete, and initial SSH/rsync replication to a secondary VMware VM passed 14/14 remote checksum checks. The daily timer and replication hook are configured; the first automated end-to-end run remains pending. The secondary VM shares the physical host, so independent off-host protection remains future work.
 
 ---
 
@@ -373,7 +373,7 @@ Application manifests are maintained under `infrastructure/argocd/`.
 
 ## Backup and Disaster Recovery
 
-KubeOps includes monitoring data backup automation, integrity verification, isolated restore testing, and an SSH/rsync-based off-host replication workflow.
+KubeOps includes monitoring data backup automation, integrity verification, isolated application-level restore testing, and SSH/rsync replication to a secondary Linux VM.
 
 ### Local Monitoring Backups
 
@@ -474,7 +474,7 @@ The restore Pod later ran successfully and extracted all four datasets, but the 
 
 The reusable Job template now has a 3600-second active deadline, and the restore script waits up to 65 minutes.
 
-**Restore validation limitation:** This drill verifies archive extraction and restored file presence on replacement PVCs. It does not yet verify that separately launched Prometheus, Grafana, Loki, and Alertmanager instances can all start successfully using the restored datasets.
+**Application-level restore validation — December 14, 2026:** Separate Prometheus, Grafana, Loki, and Alertmanager test pods successfully started against their replacement PVCs. Loki and Alertmanager returned HTTP 200 readiness responses. Prometheus completed TSDB/WAL recovery and reported ready. Grafana initialized its server and provisioning. Production PVCs and workloads remained untouched. Grafana optional plugin downloads returned HTTP 403 but did not prevent startup. Alertmanager's four restored state files were empty, so recovery of non-empty silences and notification history remains unverified.
 
 The isolated test namespace and PVCs are retained for inspection.
 
@@ -486,9 +486,9 @@ kubectl delete namespace monitoring-restore-drill
 
 This deletes only the isolated restore-drill resources and their associated local-path volumes. Do not run this cleanup until the results have been reviewed.
 
-### Off-host Backup Replication
+### Secondary-VM Backup Replication
 
-The project includes an SSH/rsync-based off-host replication workflow.
+The project includes an SSH/rsync replication workflow targeting a secondary Linux VM. The configured destination is a separate VMware guest on the same physical Windows host; this provides VM-level redundancy, not true off-host protection.
 
 Main implementation:
 
@@ -509,13 +509,17 @@ The workflow provides:
 - Replication after a successful local backup through systemd `ExecStartPost`.
 - Preservation of local backups when remote replication fails.
 
-The integration is intentionally inactive until the following are configured:
+The secondary-VM destination is configured. A dedicated remote account, SSH key authentication, verified SSH host key, root-owned mode-0600 configuration, and remote backup directory are in place. The installed systemd service includes the replication ExecStartPost hook.
 
-1. A separate Linux backup destination.
-2. A dedicated SSH identity and remote authorized key.
-3. A verified SSH host key.
-4. A root-owned replication configuration file.
-5. `rsync` installed on both systems.
+The configured secondary destination has:
+- A dedicated `kubeops-backup` account without sudo privileges.
+- SSH Ed25519 key authentication and a verified host fingerprint.
+- A root-owned configuration with mode `0600`.
+- A dedicated writable backup directory.
+- `rsync` installed on both systems.
+
+The destination shares the physical Windows host with KubeOps; independent
+off-host storage remains a future improvement.
 
 Example manual replication command after configuration:
 
@@ -527,7 +531,7 @@ The replication script verifies the local backup, transfers it to the remote sta
 
 Remote retention removes only old directories matching the `kubeops-monitoring-*` pattern.
 
-**Operational status:** Off-host replication is implemented and integrated into the backup service, but a real remote destination and successful remote checksum test are still required before it can be considered operationally verified.
+**Operational status:** Initial replication completed on December 14, 2026. The two existing December 11 backup sets were transferred to the secondary VM, and all 14 SHA-256 manifest entries passed on the remote destination. The local copies were preserved. The first automated backup-and-replication cycle is still pending verification.
 
 SSH protects data in transit. At-rest encryption must be provided by the remote storage system or filesystem if required.
 
@@ -717,9 +721,11 @@ kubeops-platform/
 - [x] Daily systemd backup scheduling.
 - [x] Automated 14-day local retention.
 - [x] Isolated restore drill using four replacement PVCs.
-- [x] SSH/rsync off-host replication implementation.
-- [ ] Configure a separate remote Linux destination and complete a live replication test.
-- [ ] Validate application-level startup from restored datasets.
+- [x] SSH/rsync secondary-VM replication implementation.
+- [x] Configure a secondary Linux VM destination and verify initial backup transfers with remote SHA-256 checksums.
+- [ ] Verify the first automated backup and replication cycle.
+- [ ] Add an independent physical-host or cloud backup destination for true off-host protection.
+- [x] Validate application-level startup from all four restored datasets.
 
 ### Stage 4 — Final Integration and Release
 
@@ -729,8 +735,8 @@ kubeops-platform/
 - [x] Integrate real-cluster backend tests into GitHub Actions using Kind.
 - [x] Validate backend authentication and read-only RBAC in the Kind CI environment.
 - [ ] Complete final platform-wide validation on the deployment environment.
-- [ ] Complete application-level disaster recovery validation.
-- [ ] Configure and test a separate off-host backup destination.
+- [x] Complete application-level disaster recovery validation using isolated replacement PVCs.
+- [ ] Configure and verify backup storage on an independent physical host or cloud destination.
 - [ ] Finalize architecture diagrams and release documentation.
 - [ ] Prepare the project demonstration.
 - [ ] Complete the release checklist and publish a project release.
