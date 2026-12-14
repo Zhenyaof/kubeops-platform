@@ -57,7 +57,8 @@ Result: 6/6 passed.
 
 ## 5. Restore Drill
 
-Each archive was extracted into a temporary directory.
+Each archive was extracted into a temporary directory and then restored into
+a replacement PVC in the isolated `monitoring-restore-drill` namespace.
 
 | Component | Restored data |
 |---|---:|
@@ -68,30 +69,35 @@ Each archive was extracted into a temporary directory.
 
 Result: 4/4 archive extraction tests passed.
 
-The original PVCs were not modified during the restore drill.
+Application-level startup validation was subsequently completed on
+December 14, 2026. All four applications started against their corresponding
+restored PVCs. Loki and Alertmanager also passed their HTTP readiness checks.
 
-This validates archive integrity and extraction, but does not yet constitute
-a full application restore onto replacement PVCs.
+The original monitoring PVCs and production workloads were not modified.
 
 ## 6. Recovery Limitations
 
 - Backups are currently stored on the same physical machine as the lab.
-- The reusable backup script applies 14-day retention to its own generated backup directories. Automated scheduling remains pending.
-- Full application-level recovery testing is pending.
-- External or remote backup replication is pending.
+- The daily systemd timer is enabled and active. Its first scheduled execution has not yet been verified.
+- The system retains 14 days of its own generated backup directories.
+- Application startup was verified against all four restored PVCs. This does not establish recovery of non-empty Alertmanager notification or silence state.
+- Grafana started and completed provisioning, but optional plugin downloads returned HTTP 403.
+- External or remote backup replication is not yet configured.
 - Secret values are intentionally excluded from Git backups.
 
 ## 7. Next Steps
 
-1. Implement automated backup scripts.
-2. Configure scheduled backups and retention.
-3. Test recovery using replacement PVCs.
-4. Replicate backups to external or remote storage.
-5. Document complete disaster recovery procedures.
+1. Verify that the first scheduled backup completes successfully and passes backup verification.
+2. Configure and verify off-host backup replication.
+3. Consider a separate test containing non-empty Alertmanager state if recovery of silences and notification history must be demonstrated.
+4. Perform a recovery test using an off-host backup.
 
 ## 8. Current Status
 
-Manual Kubernetes configuration and monitoring data backups completed.
+Manual configuration backup, monitoring data backup, archive verification,
+isolated PVC restoration, and application-level startup validation completed.
+The daily backup timer is enabled; its first scheduled execution remains
+pending verification. Off-host replication remains unconfigured.
 
 SHA-256 integrity checks passed.
 
@@ -132,9 +138,12 @@ Verify and extraction-test a backup:
 ./scripts/verify_monitoring_backup.sh /mnt/hgfs/KubeOpsBackups/BACKUP_DIRECTORY
 ```
 
-Automated scheduling is intentionally not enabled. Select an acceptable
-monitoring maintenance window before configuring a weekly systemd timer
-or cron job.
+Automated scheduling is enabled. On December 14, 2026, the
+`kubeops-monitoring-backup.timer` unit was confirmed enabled and active.
+The next scheduled execution was December 15, 2026 at 02:33:50 (+03:30).
+No previous timer invocation was recorded at the time of verification.
+Confirm the first service execution and verify its resulting backup before
+considering scheduled backup operation fully validated.
 
 The verification script extracts files into temporary directories. It does
 not overwrite or recreate live PVCs.
@@ -206,13 +215,20 @@ the isolated test resources after reviewing the results:
 This deletes the test PVCs and their local-path volumes. Do not run that
 cleanup command until the restore results have been reviewed.
 
-This drill verifies archive extraction and restored file presence on
-replacement PVCs. It does not yet verify that each restored dataset can be
-opened by a separately launched Prometheus, Grafana, Loki, or Alertmanager
-instance.
+After archive extraction, separate test pods were launched for Prometheus,
+Grafana, Loki, and Alertmanager. Each pod mounted only its corresponding
+replacement PVC, using the production application image version and an
+isolated configuration where required.
+
+The Loki test pod explicitly sets `command: ["/usr/bin/loki"]`, matching
+the production pod. This override is necessary in this environment because
+the image's inherited entrypoint fails with `[/usr/bin/loki]: not found`.
+
+The test pods and isolated ConfigMaps are retained in the DR namespace for
+inspection. The application-level results are recorded below.
 
 
-## Restore drill execution results — December 12, 2026
+## Restore drill execution results — December 12–14, 2026
 
 The isolated restore drill successfully extracted all four monitoring archives into replacement PVCs.
 
@@ -228,7 +244,25 @@ The restore container exited with code 0. All four replacement PVCs reached Boun
 
 The initial Job had a 900-second active deadline. Storage provisioning delays caused the Job controller to record DeadlineExceeded before the restore Pod ran successfully. The reusable template now uses a 3600-second active deadline and a 65-minute wait.
 
-This test verifies archive extraction and file presence on replacement PVCs, not application-level startup.
+### Application-level startup results — December 14, 2026
+
+| Component | Image | Result |
+|---|---|---|
+| Prometheus | `prom/prometheus:v3.5.0` | PASS — TSDB blocks and WAL recovered; TSDB started and server reported ready. |
+| Grafana | `grafana/grafana:12.2.0` | PASS — server started, APIs initialized, and dashboard provisioning completed. |
+| Loki | `grafana/loki:3.5.0` | PASS — WAL checkpoint and segment recovery completed without errors; `/ready` returned HTTP 200. |
+| Alertmanager | `prom/alertmanager:v0.28.1` | PASS — configuration loaded, cluster gossip settled, and `/-/ready` returned HTTP 200. |
+
+Grafana's optional plugin installation attempts returned HTTP 403. These
+downloads did not prevent Grafana from starting or completing provisioning.
+
+The four restored Alertmanager state files were empty. Its test therefore
+validates application startup with the restored empty state, not recovery of
+previously persisted silences or notification history.
+
+All four application tests used replacement PVCs in
+`monitoring-restore-drill`. No production monitoring PVC or workload was
+modified.
 
 ## Off-host backup replication
 
