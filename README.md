@@ -4,7 +4,7 @@
 
 KubeOps combines backend engineering and DevOps practices to provide Kubernetes resource visibility, operational diagnostics, centralized monitoring and logging, workload autoscaling, API security, GitOps-based deployment management, and automated backup and recovery workflows.
 
-> **Project status:** Stages 1 and 2 are complete. Stage 3 backup and disaster-recovery tooling is implemented. Stage 4 core backend integration is merged: Pod and Node resource metrics, structured JSON logging with request IDs, a 95% branch-coverage gate, and Kind-based integration tests in GitHub Actions. Application-level restore validation is complete, and initial SSH/rsync replication to a secondary VMware VM passed 14/14 remote checksum checks. The daily timer and replication hook are configured; the first automated end-to-end run remains pending. The secondary VM shares the physical host, so independent off-host protection remains future work.
+> **Project status:** Stages 1 and 2 are complete. Stage 3 backup and disaster-recovery tooling is implemented and validated with a manual systemd backup-and-secondary-VM replication run on December 15, 2026. The 32 MB backup passed remote SHA-256 verification for all 16 manifest entries. The daily timer is enabled and active, but a timer-triggered execution remains pending. Stage 4 backend integration and production validation are complete, including request-ID JSON logs queried successfully from Loki. Independent physical-host or cloud backup remains future work.
 
 ---
 
@@ -130,8 +130,8 @@ Application logs are emitted to stdout as one structured JSON object per line. E
 LogQL can filter application logs by request ID:
 
 ```logql
-{namespace="kubeops"} | json | request_id="<request-id>"
-{namespace="kubeops"} | json | logger="app.access" | status >= 500
+{job="kubernetes"} | json | request_id="<request-id>"
+{job="kubernetes"} | json | logger="app.access" | status >= 500
 ```
 
 LogQL queries are available through Grafana for application and infrastructure troubleshooting.
@@ -531,7 +531,7 @@ The replication script verifies the local backup, transfers it to the remote sta
 
 Remote retention removes only old directories matching the `kubeops-monitoring-*` pattern.
 
-**Operational status:** Initial replication completed on December 14, 2026. The two existing December 11 backup sets were transferred to the secondary VM, and all 14 SHA-256 manifest entries passed on the remote destination. The local copies were preserved. The first automated backup-and-replication cycle is still pending verification.
+**Operational status:** On December 15, 2026, a manual start of `kubeops-monitoring-backup.service` completed successfully. Backup `kubeops-monitoring-20261215T170432Z` (32 MB) was created, replicated to the secondary VMware VM through `ExecStartPost`, and passed remote SHA-256 verification for all 16 manifest entries. Local backup retention was preserved and remote retention applied. The daily timer remains enabled and active; a timer-triggered execution is still pending verification. The secondary VM shares the physical host, so true off-host protection remains outstanding.
 
 SSH protects data in transit. At-rest encryption must be provided by the remote storage system or filesystem if required.
 
@@ -723,8 +723,8 @@ kubeops-platform/
 - [x] Isolated restore drill using four replacement PVCs.
 - [x] SSH/rsync secondary-VM replication implementation.
 - [x] Configure a secondary Linux VM destination and verify initial backup transfers with remote SHA-256 checksums.
-- [ ] Verify the first automated backup and replication cycle.
-- [ ] Add an independent physical-host or cloud backup destination for true off-host protection.
+- [x] Validate the manual systemd backup and secondary-VM replication service end to end (December 15, 2026).
+- [ ] Verify the first timer-triggered backup and replication cycle.
 - [x] Validate application-level startup from all four restored datasets.
 
 ### Stage 4 — Final Integration and Release
@@ -734,7 +734,7 @@ kubeops-platform/
 - [x] Enforce a 95% minimum branch-coverage threshold with `pytest-cov`.
 - [x] Integrate real-cluster backend tests into GitHub Actions using Kind.
 - [x] Validate backend authentication and read-only RBAC in the Kind CI environment.
-- [ ] Complete final platform-wide validation on the deployment environment.
+- [x] Complete final platform-wide validation on the deployment environment (December 15, 2026).
 - [x] Complete application-level disaster recovery validation using isolated replacement PVCs.
 - [ ] Configure and verify backup storage on an independent physical host or cloud destination.
 - [ ] Finalize architecture diagrams and release documentation.

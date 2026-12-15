@@ -7,11 +7,7 @@ VMware Shared Folder:
 - Ubuntu: `/mnt/hgfs/KubeOpsBackups`
 - Windows: `C:\KubeOpsBackups`
 
-The shared folder stores backups outside the Ubuntu VM virtual disk.
-It remains on the same physical host, so external or remote replication
-is still recommended.
-
-## 2. Kubernetes Configuration Backup
+The shared folder stores backups outside the Ubuntu VM virtual disk. A secondary VMware VM receives SSH/rsync replicas. Both VMs share the same physical host, so this provides VM-level redundancy, not true off-host protection.
 
 A Git bundle and Kubernetes configuration snapshots were created.
 
@@ -82,22 +78,22 @@ The original monitoring PVCs and production workloads were not modified.
 - The system retains 14 days of its own generated backup directories.
 - Application startup was verified against all four restored PVCs. This does not establish recovery of non-empty Alertmanager notification or silence state.
 - Grafana started and completed provisioning, but optional plugin downloads returned HTTP 403.
-- External or remote backup replication is not yet configured.
+- SSH/rsync replication to the secondary VMware VM is configured and passed a manual end-to-end systemd service run on December 15, 2026.
 - Secret values are intentionally excluded from Git backups.
 
 ## 7. Next Steps
 
-1. Verify that the first scheduled backup completes successfully and passes backup verification.
-2. Configure and verify off-host backup replication.
+1. Verify the first timer-triggered backup and replication execution.
+2. Add an independent physical-host or cloud destination and validate off-host recovery.
 3. Consider a separate test containing non-empty Alertmanager state if recovery of silences and notification history must be demonstrated.
 4. Perform a recovery test using an off-host backup.
 
 ## 8. Current Status
 
 Manual configuration backup, monitoring data backup, archive verification,
-isolated PVC restoration, and application-level startup validation completed.
-The daily backup timer is enabled; its first scheduled execution remains
-pending verification. Off-host replication remains unconfigured.
+isolated PVC restoration, application-level startup validation, and secondary-VM replication are complete.
+On December 15, 2026, a manual systemd service run created backup `kubeops-monitoring-20261215T170432Z` (32 MB), replicated it to the secondary VMware VM, and passed all 16 remote SHA-256 checks.
+The daily timer is enabled and active, but a timer-triggered execution remains pending verification. The secondary VM shares the physical host; independent off-host protection remains outstanding.
 
 SHA-256 integrity checks passed.
 
