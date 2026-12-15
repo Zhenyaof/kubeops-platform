@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: backend
-          image: localhost/kubeops-backend:stage2-auth-20261209
+          image: localhost/kubeops-backend:request-logging-20261215
           imagePullPolicy: Never
           ports:
             - name: http
