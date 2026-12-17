@@ -645,7 +645,9 @@ The verification script checks backup checksums and archive extraction without m
 | [docs/kubernetes-reliability.md](docs/kubernetes-reliability.md) | Monitoring, SLOs, alerting, and reliability |
 | [docs/stage-1-integration-e2e.md](docs/stage-1-integration-e2e.md) | Integration and E2E results |
 | [docs/security-hardening.md](docs/security-hardening.md) | Security architecture and hardening controls |
-| [docs/backup-disaster-recovery.md](docs/backup-disaster-recovery.md) | Monitoring backups, restore drills, and off-host replication |
+| [docs/backup-disaster-recovery.md](docs/backup-disaster-recovery.md) | Monitoring backups, restore drills, and secondary-VM replication |
+| [docs/architecture.md](docs/architecture.md) | System architecture and operational flows |
+| [docs/demo.md](docs/demo.md) | Project demonstration and validation commands |
 | [docs/local-image-gitops-deployment.md](docs/local-image-gitops-deployment.md) | Local image deployment through GitOps |
 | [docs/argocd-hpa-gitops-recovery.md](docs/argocd-hpa-gitops-recovery.md) | Argo CD and HPA recovery procedures |
 
