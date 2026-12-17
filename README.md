@@ -4,7 +4,7 @@
 
 KubeOps combines backend engineering and DevOps practices to provide Kubernetes resource visibility, operational diagnostics, centralized monitoring and logging, workload autoscaling, API security, GitOps-based deployment management, and automated backup and recovery workflows.
 
-> **Project status:** Stages 1 and 2 are complete. Stage 3 backup and disaster-recovery tooling is implemented and validated with a manual systemd backup-and-secondary-VM replication run on December 15, 2026. The 32 MB backup passed remote SHA-256 verification for all 16 manifest entries. The daily timer is enabled and active, but a timer-triggered execution remains pending. Stage 4 backend integration and production validation are complete, including request-ID JSON logs queried successfully from Loki. Independent physical-host or cloud backup remains future work.
+> **Project status:** KubeOps Platform **v1.0.0** is released. The platform brings together Kubernetes management, FastAPI, GitOps, observability, autoscaling, security hardening, and monitoring disaster recovery. The latest retained monitoring snapshot `kubeops-monitoring-20261215T230119Z` is 55 MB, and all 17 entries in its SHA-256 manifest passed verification. A separate manual backup-and-replication run on December 15, 2026, transferred a 32 MB snapshot to a secondary VMware VM and passed remote SHA-256 verification for all 16 manifest entries. The daily systemd timer is enabled and active; a timer-triggered cycle has not yet been independently verified. A fresh isolated restore drill completed successfully: the Kubernetes Job reached `Complete` (`1/1`) in 17 seconds and validated all four monitoring data sets. The secondary VM shares the physical host, so independent physical-host or cloud backup remains future work.
 
 ---
 
@@ -40,7 +40,7 @@ flowchart TD
     Backup[Monitoring Backup Automation] --> PVC[Monitoring PVCs]
     PVC --> Restore[Isolated Restore Drill]
     Backup --> Replication[SSH / rsync Replication]
-    Replication --> Remote[Remote Backup Server]
+    Replication --> Secondary[Secondary VMware VM]
 ```
 
 ## Key Features
@@ -84,6 +84,10 @@ The FastAPI backend provides read-only operational access to Kubernetes resource
 
 See [backend/README.md](backend/README.md) for API details, configuration, authentication, pagination, and RBAC requirements.
 
+![FastAPI Swagger UI showing the KubeOps backend API documentation](docs/screenshots/01-fastapi-swagger.png)
+
+*FastAPI OpenAPI documentation and available Kubernetes operations.*
+
 ---
 
 ## Monitoring and Observability
@@ -101,6 +105,20 @@ The monitoring stack is maintained under `deploy/monitoring`.
 | Grafana Alloy | Container log collection and forwarding |
 | Loki | Centralized log aggregation |
 
+The main telemetry paths are:
+
+```mermaid
+flowchart LR
+    Workloads[Kubernetes Workloads] --> Alloy[Grafana Alloy]
+    Alloy --> Loki[Loki]
+    Loki --> Explore[Grafana Explore]
+    API[FastAPI Backend] --> Metrics[/metrics/]
+    Metrics --> Prom[Prometheus]
+    Prom --> Dashboards[Grafana Dashboards]
+    Prom --> Alertmanager[Alertmanager]
+```
+
+
 ### FastAPI Metrics
 
 The backend exposes `/metrics` using `prometheus-fastapi-instrumentator`.
@@ -113,6 +131,12 @@ Blackbox Exporter probes the backend `/health` endpoint.
 
 Prometheus records `probe_success` to track application availability independently of application metrics.
 
+The Prometheus Targets view provides a runtime check of discovered scrape targets and their health:
+
+![Prometheus targets showing KubeOps and Kubernetes scrape targets](docs/screenshots/03-prometheus-targets.png)
+
+*Prometheus target health for the KubeOps monitoring environment.*
+
 ### Grafana Dashboards
 
 The platform includes dashboards for:
@@ -120,6 +144,10 @@ The platform includes dashboards for:
 - Kubernetes node health and resource utilization.
 - Backend autoscaling.
 - API reliability and Service Level Objectives.
+
+![Grafana node overview dashboard showing CPU, memory, disk, network, and uptime metrics](docs/screenshots/02-grafana-node-overview.png)
+
+*Grafana node overview dashboard.*
 
 ### Centralized Logging
 
@@ -135,6 +163,10 @@ LogQL can filter application logs by request ID:
 ```
 
 LogQL queries are available through Grafana for application and infrastructure troubleshooting.
+
+![Grafana Explore showing a structured KubeOps API access log filtered by request ID](docs/screenshots/05-loki-request-logs.png)
+
+*A request ID is used to find the corresponding structured API log in Loki.*
 
 ### Alerting
 
@@ -369,6 +401,10 @@ Synchronization safety options include `Prune=false` and `Delete=false`.
 
 Application manifests are maintained under `infrastructure/argocd/`.
 
+![Argo CD Applications view showing KubeOps applications and their synchronization and health status](docs/screenshots/04-argocd-applications.png)
+
+*Argo CD application status for the KubeOps and monitoring workloads.*
+
 ---
 
 ## Backup and Disaster Recovery
@@ -405,6 +441,22 @@ The automated local backup workflow includes:
 - Recovery of original monitoring Deployment replica counts.
 - Logging through systemd journal.
 
+The backup and recovery flow is:
+
+```mermaid
+flowchart TD
+    Timer[systemd Timer] --> Service[Backup Service]
+    Service --> Snapshot[Archive Four Monitoring PVCs]
+    Snapshot --> Checksums[Generate and Verify SHA-256]
+    Checksums --> Local[Local Backup Directory]
+    Local --> Replication[SSH / rsync Replication Hook]
+    Replication --> Secondary[Secondary VMware VM]
+    Local --> Restore[Isolated Restore Job]
+    Restore --> TestPVCs[Four Replacement PVCs]
+    TestPVCs --> Validation[File and Application Validation]
+```
+
+
 Useful commands:
 
 ```bash
@@ -425,66 +477,67 @@ The default backup destination is:
 
 `/mnt/hgfs/KubeOpsBackups`
 
+A retained snapshot, `kubeops-monitoring-20261215T230119Z`, was verified locally at 55 MB. All 17 entries in its `SHA256SUMS` manifest returned `OK`. This local integrity check is separate from the December 15 secondary-VM replication run documented below.
+
+![Terminal output showing successful SHA-256 verification of all files in a KubeOps monitoring backup](docs/screenshots/06-backup-verification.png)
+
+*Local backup integrity verification: all 17 manifest entries passed.*
+
 **Storage limitation:** The VMware Shared Folder is on the same physical host as the VM. It protects against some VM-level failures, but it does not independently protect against physical host failure.
 
 ### Restore Drill
 
-The restore drill uses a dedicated namespace:
+The restore drill validates recovery into replacement persistent volumes in an isolated namespace. It does not overwrite the production monitoring PVCs.
 
-`monitoring-restore-drill`
+The reusable Job template is:
 
-Four replacement PVCs are created, matching the capacity of the original monitoring claims.
+`deploy/disaster-recovery/restore-drill/restore-job.yaml.tpl`
 
-The backup directory is mounted read-only, and the archives are extracted into the new volumes.
-
-Run the drill with:
+Run the standard drill with:
 
 ```bash
 ./scripts/run_monitoring_restore_drill.sh
 ```
 
-The tested restore completed successfully:
+The initial restore Job object had a 900-second active deadline. Its pod was scheduled close to that deadline. The restore container nevertheless completed its extraction and exited with code `0`, but the Kubernetes Job controller recorded `DeadlineExceeded`. The old Job and its namespace were retained for inspection.
+
+The template uses a 3600-second active deadline. A fresh isolated rerun was then performed in namespace `monitoring-restore-drill-v2`, using four new PVCs and the retained backup snapshot `kubeops-monitoring-20261215T230119Z`. The new Kubernetes Job, `monitoring-pvc-restore-v2`, reached **`Complete` (`1/1`) in 17 seconds**.
+
+The successful rerun reported:
 
 | Component | Files restored | Reported data size |
 |---|---:|---:|
-| Prometheus | 69 | 89.0 MB |
-| Grafana | 1 | 1.3 MB |
-| Loki | 475 | 7.5 MB |
+| Prometheus | 48 | 99.6 MB |
+| Grafana | 112 | 22.4 MB |
+| Loki | 968 | 11.5 MB |
 | Alertmanager | 4 | 4.0 KB |
 
 Additional validation confirmed:
 
-- Grafana `grafana.db` exists.
-- Alertmanager `nflog` exists.
-- Alertmanager `silences` exists.
-- Restore container exited with code `0`.
+- `GRAFANA_DATABASE_CHECK=PASS`.
+- `ALERTMANAGER_STATE_CHECK=PASS`.
+- `ALL_FOUR_PVC_RESTORES_VERIFIED`.
+- The restore container exited with code `0`.
 - All four replacement PVCs reached `Bound`.
-- Original monitoring PVCs remained `Bound`.
-- Original monitoring Deployment replica counts remained unchanged.
+- The Kubernetes Job reached `Complete` with `1/1` completion.
+- The production monitoring PVCs and Deployments were not modified by the isolated rerun.
 
-#### Restore Job Deadline Observation
+![Successful isolated restore validation showing all four restored components, validation checks, and completed restore Job](docs/screenshots/07-restore-validation.png)
 
-The initial restore Job used a 900-second active deadline.
+*Isolated restore drill: all four monitoring data sets restored and the Kubernetes Job completed successfully.*
 
-Storage provisioning was delayed because the local-path provisioner's helper Pods attempted to pull an untagged BusyBox image from Docker Hub and received HTTP 403 responses.
+The restore script verifies the presence of Grafana `grafana.db` and Alertmanager `nflog` and `silences` files. This is file-level validation; the existence checks do not prove recovery of non-empty Alertmanager silence or notification history.
 
-The helper image was subsequently pinned in the live local-path provisioner ConfigMap to the locally available `busybox:1.36` image.
+An earlier application-level validation used separate Prometheus, Grafana, Loki, and Alertmanager test pods against replacement PVCs. Prometheus completed TSDB/WAL recovery and reported ready. Loki and Alertmanager returned HTTP 200 readiness responses. Grafana initialized its server and provisioning. Optional Grafana plugin downloads returned HTTP 403 but did not prevent startup. Recovery of non-empty Alertmanager silences and notification history remains unverified.
 
-The restore Pod later ran successfully and extracted all four datasets, but the Job controller had already recorded `DeadlineExceeded`.
-
-The reusable Job template now has a 3600-second active deadline, and the restore script waits up to 65 minutes.
-
-**Application-level restore validation — December 14, 2026:** Separate Prometheus, Grafana, Loki, and Alertmanager test pods successfully started against their replacement PVCs. Loki and Alertmanager returned HTTP 200 readiness responses. Prometheus completed TSDB/WAL recovery and reported ready. Grafana initialized its server and provisioning. Production PVCs and workloads remained untouched. Grafana optional plugin downloads returned HTTP 403 but did not prevent startup. Alertmanager's four restored state files were empty, so recovery of non-empty silences and notification history remains unverified.
-
-The isolated test namespace and PVCs are retained for inspection.
-
-After reviewing the results, test resources can be removed with:
+The original restore namespace and the successful `monitoring-restore-drill-v2` namespace are retained for inspection. After reviewing the results, each isolated test namespace can be removed separately:
 
 ```bash
 kubectl delete namespace monitoring-restore-drill
+kubectl delete namespace monitoring-restore-drill-v2
 ```
 
-This deletes only the isolated restore-drill resources and their associated local-path volumes. Do not run this cleanup until the results have been reviewed.
+These commands delete only the isolated restore-drill resources and their associated local-path volumes. Do not run cleanup until the results have been reviewed.
 
 ### Secondary-VM Backup Replication
 
@@ -688,75 +741,22 @@ kubeops-platform/
 │   ├── replicate_latest_monitoring_backup.sh
 │   └── validation and integration scripts
 ├── docs/
+│   └── screenshots/
 └── .github/
     └── workflows/
 ```
 
 ---
 
-## Project Roadmap
+## Project Highlights
 
-### Stage 1 — Integration and E2E Testing
+KubeOps Platform demonstrates practical platform engineering across:
 
-- [x] FastAPI and Kubernetes integration.
-- [x] Prometheus metrics and Blackbox health probes.
-- [x] Grafana dashboards and centralized logging.
-- [x] HPA integration and autoscaling observability.
-- [x] Monitoring GitOps adoption.
-- [x] Integration and E2E documentation.
+- **Kubernetes operations:** read-only resource visibility, diagnostics, Events, logs, and resource metrics through FastAPI.
+- **GitOps and delivery:** Argo CD application management, GitHub Actions CI, Kind integration tests, and GHCR image publishing.
+- **Observability and reliability:** Prometheus metrics, Grafana dashboards, Loki centralized logging, request ID correlation, Alertmanager rules, and SLO monitoring.
+- **Autoscaling:** CPU-based HPA configuration with live scale-up and scale-down validation.
+- **Security:** least-privilege Kubernetes RBAC, API-key authentication, restricted container settings, dependency auditing, and image scanning.
+- **Backup and recovery:** scheduled monitoring backups, SHA-256 integrity verification, secondary-VM replication, and a successful isolated four-component restore drill.
 
-### Stage 2 — Security Hardening
-
-- [x] RBAC least privilege.
-- [x] Pod Security Admission Audit and Warn policies.
-- [x] Non-root and restricted backend container.
-- [x] API-key authentication and Kubernetes Secret integration.
-- [x] Readiness and liveness separation.
-- [x] Python dependency vulnerability auditing.
-- [x] Container image vulnerability scanning.
-- [x] Security documentation.
-
-### Stage 3 — Backup and Disaster Recovery
-
-- [x] Consistent backups of the four monitoring PVCs.
-- [x] SHA256 checksum generation and archive verification.
-- [x] Daily systemd backup scheduling.
-- [x] Automated 14-day local retention.
-- [x] Isolated restore drill using four replacement PVCs.
-- [x] SSH/rsync secondary-VM replication implementation.
-- [x] Configure a secondary Linux VM destination and verify initial backup transfers with remote SHA-256 checksums.
-- [x] Validate the manual systemd backup and secondary-VM replication service end to end (December 15, 2026).
-- [ ] Verify the first timer-triggered backup and replication cycle.
-- [x] Validate application-level startup from all four restored datasets.
-
-### Stage 4 — Final Integration and Release
-
-- [x] Complete the read-only FastAPI backend feature set, including Pod and Node resource metrics.
-- [x] Implement structured JSON logging and request ID tracing for Loki.
-- [x] Enforce a 95% minimum branch-coverage threshold with `pytest-cov`.
-- [x] Integrate real-cluster backend tests into GitHub Actions using Kind.
-- [x] Validate backend authentication and read-only RBAC in the Kind CI environment.
-- [x] Complete final platform-wide validation on the deployment environment (December 15, 2026).
-- [x] Complete application-level disaster recovery validation using isolated replacement PVCs.
-- [ ] Configure and verify backup storage on an independent physical host or cloud destination.
-- [ ] Finalize architecture diagrams and release documentation.
-- [ ] Prepare the project demonstration.
-- [ ] Complete the release checklist and publish a project release.
-
----
-
-## Project Goals
-
-KubeOps Platform aims to demonstrate practical platform engineering capabilities across:
-
-- Kubernetes administration and workload management.
-- Backend engineering with FastAPI and Python.
-- Infrastructure automation and containerization.
-- GitOps and CI/CD.
-- Monitoring, observability, and SLO engineering.
-- Kubernetes autoscaling and reliability.
-- Security hardening and least-privilege access.
-- Backup automation and disaster recovery.
-- Operational troubleshooting and documentation.
-
-**KubeOps Platform — Kubernetes visibility, observability, reliability, security, and operational management.**
+KubeOps Platform v1.0.0 brings Kubernetes visibility, observability, reliability, security, and operational management together in a practical platform engineering project.
