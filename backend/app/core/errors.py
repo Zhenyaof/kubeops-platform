@@ -38,6 +38,13 @@ def get_kubernetes_message(exc: ApiException):
     return message or "Invalid request to the Kubernetes API"
 
 
+def get_retry_after(exc: ApiException):
+    # Pass on the API server's Retry-After (seconds) when it is a number
+    value = (exc.headers or {}).get("Retry-After", "")
+
+    return value if str(value).isdigit() else "1"
+
+
 async def handle_config_error(request: Request, exc: ConfigException):
     logger.exception("Kubernetes configuration error", exc_info=exc)
 
@@ -127,6 +134,28 @@ async def handle_api_error(request: Request, exc: ApiException):
         return JSONResponse(
             status_code=404,
             content={"detail": "Kubernetes resource not found"}
+        )
+
+    if exc.status == 429:
+        # API Priority and Fairness is throttling us; the client can retry
+        retry_after = get_retry_after(exc)
+        logger.warning("Kubernetes API is throttling requests: %s", request.url.path)
+
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Kubernetes API is busy, try again later"},
+            headers={"Retry-After": retry_after}
+        )
+
+    if exc.status == 401:
+        # The ServiceAccount token was rejected, e.g. expired or revoked
+        logger.error("Kubernetes API rejected the backend credentials")
+
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "Backend could not authenticate to the Kubernetes API"
+            }
         )
 
     logger.error(
