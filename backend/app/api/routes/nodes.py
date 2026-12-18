@@ -70,7 +70,11 @@ def get_nodes(
                 status=node_status,
                 roles=roles,
                 internal_ip=internal_ip,
-                kubelet_version=node.status.node_info.kubelet_version
+                # node_info is empty until the kubelet first reports in
+                kubelet_version=(
+                    node.status.node_info.kubelet_version
+                    if node.status.node_info else None
+                )
             )
         )
 

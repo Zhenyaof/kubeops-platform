@@ -92,12 +92,12 @@ def to_pod_metrics(item):
     containers = [
         ContainerUsage(
             name=container.get("name", ""),
-            cpu_millicores=to_millicores(container.get("usage", {}).get("cpu")),
-            memory_bytes=to_bytes(container.get("usage", {}).get("memory"))
+            cpu_millicores=to_millicores((container.get("usage") or {}).get("cpu")),
+            memory_bytes=to_bytes((container.get("usage") or {}).get("memory"))
         )
         for container in item.get("containers") or []
     ]
-    metadata = item.get("metadata", {})
+    metadata = item.get("metadata") or {}
 
     return PodMetricsResponse(
         name=metadata.get("name", ""),
@@ -142,15 +142,15 @@ def get_node_metrics():
 
     # Allocatable = what Pods may use, after the system reservations
     allocatable = {
-        node.metadata.name: node.status.allocatable or {}
+        node.metadata.name: (node.status.allocatable if node.status else None) or {}
         for node in get_core_v1_api().list_node().items
     }
 
     result = []
 
     for item in metrics.get("items", []):
-        name = item.get("metadata", {}).get("name", "")
-        usage = item.get("usage", {})
+        name = (item.get("metadata") or {}).get("name", "")
+        usage = item.get("usage") or {}
         capacity = allocatable.get(name, {})
 
         cpu = to_millicores(usage.get("cpu"))

@@ -92,7 +92,7 @@ Every error has the same JSON shape:
 | `410` | The pagination token expired, start again from the first page |
 | `422` | Invalid parameters |
 | `500` | Other Kubernetes API error, or an unexpected server error |
-| `503` | Kubernetes configuration is missing or the cluster is unreachable |
+| `503` | Kubernetes configuration is missing, the cluster is unreachable, metrics-server is missing, the API server is throttling requests (with `Retry-After`), or it rejected the backend's credentials |
 | `504` | The Kubernetes API did not answer within the timeout |
 
 Errors are handled in one place: `app/core/errors.py`.
