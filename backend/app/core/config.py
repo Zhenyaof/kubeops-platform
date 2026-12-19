@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
     project_name: str = "KubeOps Platform"
     project_description: str = "Kubernetes Cluster Management API"
-    version: str = "1.0.0"
+    version: str = "1.0.1"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # "json" gives one JSON object per line for Loki, "text" is easier to
     # read during local development

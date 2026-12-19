@@ -28,7 +28,8 @@ ERRORS = {
         "Kubernetes API error"
     ),
     503: (
-        "Kubernetes configuration is missing or the cluster is unreachable",
+        "The cluster is unreachable or busy, or the backend cannot "
+        "authenticate to it",
         "Kubernetes cluster is unavailable"
     ),
     504: (
