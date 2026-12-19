@@ -68,3 +68,8 @@ def get_settings():
 
 
 settings = get_settings()
+
+# Kept for code that imports the old constants
+PROJECT_NAME = settings.project_name
+PROJECT_DESCRIPTION = settings.project_description
+VERSION = settings.version

@@ -110,11 +110,13 @@ def test_node_metrics_with_null_usage_and_status(monkeypatch):
     assert node["cpu_percent"] is None
 
 
-# Cleanup
+# Compatibility and version
 
-def test_old_constants_are_gone():
-    for name in ("PROJECT_NAME", "PROJECT_DESCRIPTION", "VERSION"):
-        assert not hasattr(config, name)
+def test_compatibility_constants_match_settings():
+    # Older code imports these names, so they must stay and stay in sync
+    assert config.PROJECT_NAME == config.settings.project_name
+    assert config.PROJECT_DESCRIPTION == config.settings.project_description
+    assert config.VERSION == config.settings.version == "1.0.1"
 
 
 def test_version_is_1_0_1():
