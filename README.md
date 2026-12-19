@@ -612,6 +612,16 @@ python -m pytest tests/ -v
 
 Branch coverage is measured with `pytest-cov`, using two-decimal precision. The CI pipeline fails when coverage drops below 95%. Test-only dependencies are kept in `backend/requirements-dev.txt` and are not installed in the production image.
 
+**Latest backend validation (v1.0.1):** PR #56 reported 299 passing tests and 99.89% coverage. CI continues to enforce a minimum 95% branch-coverage threshold.
+
+The regression tests in `backend/tests/test_review_fixes.py` cover:
+
+- Kubernetes API throttling (`429`) and `Retry-After` handling.
+- Kubernetes API authentication failures (`401`).
+- Missing Node information and metadata.
+- Null and incomplete Pod/Node metrics responses.
+- Backward compatibility of configuration constants.
+
 Backend tests cover:
 
 - Kubernetes API reliability and timeouts.
