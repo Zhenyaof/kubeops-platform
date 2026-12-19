@@ -71,6 +71,14 @@ The FastAPI backend provides read-only operational access to Kubernetes resource
 - Continuation tokens returned in the `X-Continue-Token` response header.
 - Expired Kubernetes continuation tokens handled with HTTP 410.
 
+Additional Kubernetes API and response-handling safeguards:
+
+- Kubernetes API throttling (`429`) is translated into HTTP `503`, with the `Retry-After` header preserved when valid and a one-second fallback otherwise.
+- Rejected Kubernetes API credentials (`401`) return a clear HTTP `503` response indicating that the backend could not authenticate to the cluster.
+- Missing Node information, including unavailable kubelet metadata, is handled without breaking the Nodes endpoint.
+- Pod and Node metrics parsing handles missing metadata, null usage values, and incomplete Node status or allocatable capacity.
+- Missing CPU and memory quantities default safely to zero; utilization percentages remain `null` when capacity is unavailable.
+
 ### 3. API Security
 
 - Optional `X-API-Key` authentication for cluster API endpoints.
